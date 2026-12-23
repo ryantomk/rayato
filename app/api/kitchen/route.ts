@@ -1,0 +1,207 @@
+import { env, currentUser, readKitchen, writeKitchen } from '../../runtime'
+import { defaults, initial, requestSchema, update, type Kitchen } from '../../kitchen'
+import { kitchenOwner, settings, check, signed } from './razor'
+
+export const dynamic = 'force-dynamic'
+const reply = (data: unknown, status = 200) =>
+  Response.json(data, { status, headers: { 'Cache-Control': 'private, no-store' } })
+async function handle(req: Request) {
+  const config = env as unknown as Parameters<typeof settings>[0]
+  const real = (config as { RAYATO_MODE?: string }).RAYATO_MODE === 'orders'
+  const hook = req.method === 'POST' && new URL(req.url).searchParams.has('webhook')
+  const user = hook ? null : await currentUser()
+  const actor = hook ? config.RAYATO_TEST_OWNER : user?.userId || null
+  const publicRead = req.method === 'GET' && new URL(req.url).searchParams.has('menu')
+  if (!actor && !publicRead) return reply({ error: 'Sign in to continue.' }, 401)
+  const owner = config.RAYATO_TEST_OWNER
+  const invited = !!actor && !!kitchenOwner(config, actor)
+  const manager = !!owner && owner === actor
+  if (!owner)
+    return req.method === 'GET'
+      ? reply({ ...initial(), real, guest: !actor, tester: actor, manager: false })
+      : reply({ error: 'Kitchen not configured.' }, 403)
+  const cfg = settings(config, owner)
+  let eventType = '',
+    orderId = '',
+    paymentId = '',
+    eventId = ''
+  if (hook) {
+    if (Number(req.headers.get('Content-Length') || 0) > 65536) return reply({}, 413)
+    const raw = await req.arrayBuffer()
+    if (
+      !cfg?.hook ||
+      raw.byteLength > 65536 ||
+      !(await signed(raw, req.headers.get('x-razorpay-signature') || '', cfg.hook))
+    )
+      return reply({}, 403)
+    eventId = req.headers.get('x-razorpay-event-id') || ''
+    if (!eventId || eventId.length > 128) return reply({}, 400)
+    const event = JSON.parse(new TextDecoder().decode(raw))
+    eventType = event.event
+    orderId = event.payload?.payment?.entity?.order_id
+    paymentId = event.payload?.refund?.entity?.payment_id
+    if (!['payment.captured', 'order.paid', 'payment.failed', 'refund.processed'].includes(eventType))
+      return reply({})
+    if (!orderId && !paymentId) return reply({}, 400)
+  }
+  const existing = await readKitchen()
+  const k = existing ?? initial()
+  if (k.stock.length === 6) {
+    const fresh = initial()
+    k.stock = fresh.stock
+    k.prices = fresh.prices
+    k.tickets.forEach((t) => {
+      if (t.lines.length) t.legacy = true
+    })
+  }
+  k.profile = { ...defaults, ...k.profile }
+  const ai = !!process.env.RAYATO_AI_MODEL
+  const menuData = {
+    ai,
+    real,
+    prices: k.prices,
+    stock: k.stock,
+    profile: k.profile,
+    posts: k.posts,
+    reviews: k.reviews
+      .filter((r) => r.visible)
+      .map(({ id, rating, body }) => ({ id, rating, body, visible: true })),
+  }
+  const returning = !!actor && k.tickets.some((t) => t.buyer === actor)
+  if (!actor || (!invited && !k.profile.open && !returning)) {
+    if (req.method !== 'GET') return reply({ error: 'Owner access required.' }, 403)
+    return reply(
+      publicRead
+        ? { ...initial(), ...menuData, guest: !actor, manager: false, tester: actor || undefined }
+        : { tester: actor, manager: false },
+    )
+  }
+  if (hook && cfg) {
+    const t = k.tickets.find((x) => (orderId ? x.gatewayOrder === orderId : x.capture === paymentId))
+    if (!t) return reply({}, k.tickets.some((x) => x.payment === 'Creating') ? 503 : 200)
+    if (t.events?.includes(eventId)) return reply({})
+    await check(cfg, t)
+    if (['payment.captured', 'order.paid'].includes(eventType) && !t.capture) return reply({}, 503)
+    if (eventType === 'refund.processed' && !t.refunded) return reply({}, 503)
+    {
+      t.events = [...(t.events || []).slice(-99), eventId]
+      const old = k.revision++
+      if (!(await writeKitchen(k, old))) return reply({}, 503)
+    }
+    return reply({})
+  }
+  if (req.method === 'POST') {
+    if (req.headers.get('x-rayato') !== 'preview' || req.headers.get('sec-fetch-site') === 'cross-site')
+      return reply({ error: 'Invalid request' }, 403)
+    if (Number(req.headers.get('content-length')) > 6000)
+      return reply({ error: 'Request too long.' }, 413)
+    const body = await req.text()
+    if (body.length > 6000) return reply({ error: 'Please shorten your entry.' }, 413)
+    let parsed
+    try {
+      parsed = JSON.parse(body)
+    } catch {
+      return reply({ error: 'Invalid request.' }, 400)
+    }
+    const input = requestSchema.safeParse(parsed)
+    if (!input.success) return reply({ error: 'Check the fields and try again.' }, 400)
+    let changed
+    const a = input.data.change
+    // For new requests, revalidate against the latest menu. Never rebase staff edits.
+    if (['order', 'book', 'review'].includes(a.action)) input.data.revision = k.revision
+    if (!manager) {
+      const own = k.tickets.find((t) => t.id === ('id' in a ? a.id : '') && t.buyer === actor)
+      const cancel = a.action === 'status' && a.status === 'Cancelled' && own?.status === 'Requested'
+      if (!cancel && !(a.action === 'payment' && a.event === 'check')) {
+        if (!['order', 'book', 'review'].includes(a.action) || (!invited && !k.profile.open))
+          return reply({ error: 'This action is unavailable.' }, 403)
+        if (
+          a.action !== 'review' &&
+          k.tickets.filter((t) => t.buyer === actor && t.status === 'Requested').length >= 3
+        )
+          return reply({ error: 'Wait for a kitchen decision or cancel a pending request.' }, 409)
+        if (
+          a.action === 'review' &&
+          k.reviews.some((r) => (r as { buyer?: string }).buyer === actor && !r.visible)
+        )
+          return reply({ error: 'Your last review is still awaiting approval.' }, 409)
+      }
+    }
+    if (
+      (a.action === 'order' || a.action === 'book') &&
+      k.tickets.some((t) => t.id === input.data.key) &&
+      !k.keys.includes(input.data.key)
+    )
+      return reply({ error: 'Request already saved. Check My account.' }, 409)
+    if (real && (a.action === 'order' || a.action === 'book') && (!a.phone || !k.profile.open))
+      return reply({ error: 'Check your phone number and ordering availability.' }, 409)
+    if (a.action === 'order' && !cfg && ['Card', 'UPI / QR'].includes(a.pay))
+      return reply({ error: 'Online payments are paused. Choose an available pay-later method.' }, 409)
+
+    if (a.action === 'payment' && a.event === 'check') {
+      if (!cfg || input.data.revision !== k.revision || k.keys.includes(input.data.key))
+        return reply({ error: 'Refresh before checking this payment.' }, 409)
+      const t = k.tickets.find((x) => x.id === a.id)
+      if (!t || (!manager && t.buyer !== actor)) return reply({ error: 'Order missing.' }, 404)
+      changed = await check(cfg, t)
+      if (changed) {
+        k.revision++
+        k.keys = [...k.keys.slice(-499), input.data.key]
+      }
+    } else
+      try {
+        changed = update(k, input.data)
+      } catch (e) {
+        return reply({ error: (e as Error).message }, 409)
+      }
+    if (changed) {
+      if (a.action === 'order' || a.action === 'book') k.tickets[0].buyer = actor
+      if (a.action === 'review') Object.assign(k.reviews[0], { buyer: actor })
+      if (!(await writeKitchen(k, input.data.revision, !existing)))
+        return reply({ error: 'Updated on another screen. Reload to check the latest status.' }, 409)
+    }
+  }
+  if (!manager) {
+    const tickets = k.tickets
+      .filter((t) => t.buyer === actor)
+      .map((t) => ({
+        ...t,
+        buyer: undefined,
+        events: undefined,
+        capture: undefined,
+        merchantKey: undefined,
+        duplicate: t.duplicate ? 'Review' : undefined,
+      }))
+    return reply({
+      ...initial(),
+      ...menuData,
+      revision: k.revision,
+      tickets,
+      testKey: cfg?.key,
+      customer: true,
+      canOrder: invited || k.profile.open,
+      manager: false,
+    })
+  }
+  return reply({
+    ...k,
+    ai,
+    real,
+    reviews: k.reviews.map((r) => ({ ...r, buyer: undefined })),
+    tickets: k.tickets.map((t) => ({
+      ...t,
+      buyer: t.buyer && t.buyer !== owner ? 'customer' : undefined,
+      events: undefined,
+    })),
+    testKey: cfg?.key,
+    manager: true,
+  })
+}
+async function safe(req: Request) {
+  try {
+    return await handle(req)
+  } catch {
+    return reply({ error: 'Kitchen unavailable. Refresh to check your changes.' }, 503)
+  }
+}
+export { safe as GET, safe as POST }
