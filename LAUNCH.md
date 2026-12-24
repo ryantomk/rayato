@@ -6,8 +6,9 @@ The repository is a release candidate. GitHub stores code. Vercel runs the web a
 
 - Create a dedicated [Supabase](https://supabase.com/dashboard) project for Rayato. Use an appropriate region and enable backup and recovery on the chosen plan. Keep test and production projects separate. Do not use an unrelated client's database.
 - In SQL Editor run [schema.sql](supabase/schema.sql). This creates a private kitchen store and an AI request counter. Row-level security is enabled. Browser roles have no table access. The server uses a secret key.
-- In Authentication enable email OTP. In the Magic Link template include the code variable `{{ .Token }}`. Configure a verified sending domain and SMTP before inviting customers. Check that a new customer and an existing account both get usable codes. See [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless).
-- Create or invite the owner in Authentication → Users. Verify the email and copy the owner's UUID. Use a separate customer email to test isolation. An email address or a ChatGPT Sites ID cannot replace a Supabase UUID.
+- Keep email sign-in and email confirmation enabled. Open the latest email link in the same browser profile and device that requested it. For optional numeric codes, configure custom SMTP and include `{{ .Token }}` in both **Confirm sign up** and **Magic link or OTP** templates. Test both new and returning users. See [passwordless email sign-in](https://supabase.com/docs/guides/auth/auth-email-passwordless).
+- Supabase's default mail service is for limited tests with project team email addresses. Configure [custom SMTP](https://supabase.com/docs/guides/auth/auth-smtp) with a verified sender before customer testing or launch. Keep team access restricted to authorized staff.
+- Have the designated owner sign in first. Check the email is verified under Authentication → Users and copy that user's UUID into `RAYATO_OWNER_ID`. Use a separate verified customer UUID to test isolation. An email address or a ChatGPT Sites ID cannot replace a Supabase UUID.
 - Under project settings obtain the project URL, publishable key and server secret from [API keys](https://supabase.com/docs/guides/api/api-keys). Keep all values in the appropriate Vercel environment. Do not share the secret in a chat, browser bundle, Git history or screenshots.
 
 ## 2. Import the repository
@@ -15,7 +16,7 @@ The repository is a release candidate. GitHub stores code. Vercel runs the web a
 1. Sign in to the restaurant's [Vercel account](https://vercel.com/new) on a plan permitting commercial use. Connect GitHub and grant access only to this repository. Do not use the personal Hobby account for commercial operations.
 2. Import `ryantomk/rayato`. Choose Next.js, repository root, Node.js 24, npm and the default build command. No static export or custom output directory is needed.
 3. Use the environment settings below. Start with a test deployment. Do not assign production secrets to previews or untrusted branches. Protect previews, while ensuring the payment webhook can reach a stable staging URL.
-4. Deploy. Record the HTTPS staging domain. Set `SITE_URL` to that origin and configure Supabase's site URL. Redeploy after changes.
+4. Deploy. Set `SITE_URL` and the Supabase Site URL to the exact HTTPS origin used to sign in. Under Authentication → URL Configuration add that origin followed by `/auth/callback` to Redirect URLs. Avoid wildcards. Redeploy after changes. Remove local redirects before launch and restrict production to the approved origin.
 5. Visit `/#manage`, sign in with the owner email and check the kitchen. Check that a different customer cannot see its requests, payments, settings or inventory controls.
 
 | Vercel variable | Value |
@@ -35,6 +36,20 @@ The repository is a release candidate. GitHub stores code. Vercel runs the web a
 | AI_GATEWAY_API_KEY | Only if required for your approved AI Gateway setup. Vercel can use OIDC. |
 
 Never configure RAYATO_LOCAL_DEMO on a server. The app accepts that switch only in local development. For local testing with your own Supabase sandbox, disable demo mode and copy .env.example to .env.local, then fill it privately. Keep test and production keys entirely separate.
+
+### Connect a local Windows copy to a test project
+
+1. In Supabase Authentication → URL Configuration, allow exactly `http://127.0.0.1:3000/auth/callback` in the test project. Use the same host and port throughout.
+2. Stop any local server with Ctrl+C. Run these commands in PowerShell from the repository. They clear the temporary demo flag and open your private settings without overwriting an existing file.
+
+```powershell
+Remove-Item Env:RAYATO_LOCAL_DEMO -ErrorAction SilentlyContinue
+if (!(Test-Path .env.local)) { Copy-Item .env.example .env.local }
+code .env.local
+```
+
+3. Set `SITE_URL=http://127.0.0.1:3000`, `RAYATO_LOCAL_DEMO=0`, `RAYATO_MODE=test`, and `RAYATO_LIVE_APPROVED=no`. Add your project's URL, publishable key and secret key using the variable names in the table. Leave Razorpay blank. Never commit this file or paste keys in messages.
+4. Save the file and run `npm.cmd run dev`. Open [owner sign-in](http://127.0.0.1:3000/signin#manage) in the browser you use for email. If no owner is set, sign-in will show restricted access. This is expected. Copy the verified owner's UUID from Supabase Authentication → Users into `RAYATO_OWNER_ID` in the private file. Restart the server and open [the kitchen](http://127.0.0.1:3000/#manage).
 
 ## 3. Exercise test checkout
 

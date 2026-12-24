@@ -10,7 +10,7 @@
     "dev": "next dev --webpack --hostname 127.0.0.1",
     "build": "next build --webpack",
     "start": "next start",
-    "test": "node test-kitchen.mjs && node test-checkout.mjs",
+    "test": "node test-kitchen.mjs && node test-checkout.mjs && node test-auth.mjs",
     "check": "tsc --noEmit && npm test",
     "format": "prettier --write app"
   },

@@ -8,7 +8,7 @@ export async function POST(req: Request) {
   try {
     const input = await req.text()
     if (input.length > 650) return respond('Check the fields.', 400)
-    const { action, email, code } = JSON.parse(input)
+    const { action, email, code, destination } = JSON.parse(input)
     if (localDemo) {
       if (!['buyer', 'owner', 'logout'].includes(action)) return respond('Choose a demo account.', 400)
       const r = respond('OK')
@@ -28,10 +28,38 @@ export async function POST(req: Request) {
     if (typeof email !== 'string' || !/^\S+@\S+\.\S+$/.test(email) || email.length > 254)
       return respond('Check your email address.', 400)
     if (action === 'send') {
-      const { error } = await client.auth.signInWithOtp({ email })
-      return error
-        ? respond('Could not send a code. Wait a minute and try again.', 429)
-        : respond('Check your inbox for a code.')
+      // Use the configured site, never a host header or a client-supplied URL.
+      const site = new URL(process.env.SITE_URL || '')
+      const loopback =
+        process.env.NODE_ENV === 'development' &&
+        site.protocol === 'http:' &&
+        ['127.0.0.1', 'localhost'].includes(site.hostname)
+      if ((!loopback && site.protocol !== 'https:') || site.username || site.password)
+        return respond('Email sign-in is not configured for this site.', 503)
+      if (req.headers.get('origin') !== site.origin)
+        return respond('Open the configured website address before signing in.', 403)
+      const { error } = await client.auth.signInWithOtp({
+        email,
+        options: { emailRedirectTo: site.origin + '/auth/callback' },
+      })
+      if (error) {
+        return error.status === 429
+          ? respond('Too many requests. Wait before requesting another email.', 429)
+          : respond('Email sign-in is unavailable. Please contact the restaurant.', 503)
+      }
+      const result = respond('Check your inbox for a sign-in link.')
+      result.cookies.set(
+        'rayato-return',
+        destination === 'manage' || destination === 'bag' ? destination : 'menu',
+        {
+          httpOnly: true,
+          sameSite: 'lax',
+          path: '/auth/callback',
+          secure: site.protocol === 'https:',
+          maxAge: 3600,
+        },
+      )
+      return result
     }
     if (action !== 'verify' || typeof code !== 'string' || !/^\d{6,10}$/.test(code))
       return respond('Check your code.', 400)

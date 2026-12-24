@@ -7,7 +7,7 @@ create table if not exists public.rayato_kitchens (
   updated_at timestamptz not null default now()
 );
 alter table public.rayato_kitchens enable row level security;
-revoke all on public.rayato_kitchens from public, anon, authenticated;
+revoke all on public.rayato_kitchens from public, anon, authenticated, service_role;
 grant select,insert,update on public.rayato_kitchens to service_role;
 
 -- Atomic quota for optional model calls. Uses UTC minute buckets.
@@ -16,7 +16,7 @@ create table if not exists public.rayato_quota (
   bucket bigint not null, hits integer not null
 );
 alter table public.rayato_quota enable row level security;
-revoke all on public.rayato_quota from public, anon, authenticated;
+revoke all on public.rayato_quota from public, anon, authenticated, service_role;
 grant select,insert,update on public.rayato_quota to service_role;
 create or replace function public.rayato_allow_assistant(actor uuid)
 returns boolean language sql security invoker set search_path = ''
