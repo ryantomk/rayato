@@ -44,6 +44,57 @@ async function handle(req: Request) {
       return reply({})
     if (!orderId && !paymentId) return reply({}, 400)
   }
+  if (hook && cfg) {
+    const started = Date.now()
+    const retry = (reason: string) => {
+      console.warn('Rayato webhook deferred', eventType, reason)
+      return reply({}, 503)
+    }
+    let stage = 'read'
+    try {
+      // Re-read on revision conflicts. Reuse verification only for an unchanged ticket.
+      let before = ''
+      let verified: Kitchen['tickets'][number] | undefined
+      for (let attempt = 0; attempt < 3; attempt++) {
+        stage = 'read'
+        const latest = await readKitchen()
+        if (!latest) return retry('missing kitchen')
+        const index = latest.tickets.findIndex((x) =>
+          orderId ? x.gatewayOrder === orderId : x.capture === paymentId,
+        )
+        const t = latest.tickets[index]
+        if (!t) {
+          if (attempt || latest.tickets.some((x) => x.payment === 'Creating'))
+            return retry('order pending')
+          console.warn('Rayato webhook unmatched', eventType)
+          return reply({})
+        }
+        if (t.events?.includes(eventId)) return reply({})
+        stage = 'verification'
+        const snapshot = JSON.stringify(t)
+        if (!verified || snapshot !== before) {
+          if (attempt && Date.now() - started > 3000) return retry('verification budget')
+          before = snapshot
+          await check(cfg, t)
+          verified = t
+        }
+        if (['payment.captured', 'order.paid'].includes(eventType) && !verified.capture)
+          return retry('capture pending')
+        if (eventType === 'refund.processed' && !verified.refunded) return retry('refund pending')
+        latest.tickets[index] = { ...verified, events: [...(t.events || []).slice(-99), eventId] }
+        stage = 'write'
+        const old = latest.revision++
+        if (await writeKitchen(latest, old)) {
+          console.info('Rayato webhook saved', eventType, 'conflicts', attempt)
+          return reply({})
+        }
+        if (Date.now() - started > 3500) break
+      }
+      return retry('revision conflict')
+    } catch {
+      return retry(stage)
+    }
+  }
   const existing = await readKitchen()
   const k = existing ?? initial()
   if (k.stock.length === 6) {
@@ -75,20 +126,6 @@ async function handle(req: Request) {
         ? { ...initial(), ...menuData, guest: !actor, manager: false, tester: actor || undefined }
         : { tester: actor, manager: false },
     )
-  }
-  if (hook && cfg) {
-    const t = k.tickets.find((x) => (orderId ? x.gatewayOrder === orderId : x.capture === paymentId))
-    if (!t) return reply({}, k.tickets.some((x) => x.payment === 'Creating') ? 503 : 200)
-    if (t.events?.includes(eventId)) return reply({})
-    await check(cfg, t)
-    if (['payment.captured', 'order.paid'].includes(eventType) && !t.capture) return reply({}, 503)
-    if (eventType === 'refund.processed' && !t.refunded) return reply({}, 503)
-    {
-      t.events = [...(t.events || []).slice(-99), eventId]
-      const old = k.revision++
-      if (!(await writeKitchen(k, old))) return reply({}, 503)
-    }
-    return reply({})
   }
   if (req.method === 'POST') {
     if (req.headers.get('x-rayato') !== 'preview' || req.headers.get('sec-fetch-site') === 'cross-site')

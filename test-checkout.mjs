@@ -10,7 +10,16 @@ globalThis.fixture = {
   RAZORPAY_WEBHOOK_SECRET: 'webhook',
 }
 globalThis.readState = async () => JSON.parse(state)
+let conflicts = 0
 globalThis.writeState = async (k, revision) => {
+  if (conflicts > 0) {
+    conflicts--
+    const concurrent = JSON.parse(state)
+    concurrent.revision++
+    concurrent.stock[0] = 7
+    state = JSON.stringify(concurrent)
+    return false
+  }
   if (JSON.parse(state).revision !== revision) return false
   state = JSON.stringify(k)
   return true
@@ -147,9 +156,9 @@ t.payment = 'Checking'
 await check(cfg, t)
 assert.equal(t.payment, 'Checking')
 state = JSON.stringify({ ...initial(), tickets: [t] })
-const hook = (sig, id = 'first') => {
+const hook = (sig, id = 'first', event = 'payment.captured') => {
   const body = JSON.stringify({
-    event: 'payment.captured',
+    event,
     payload: { payment: { entity: { order_id: 'order_one' } } },
   })
   return kitchen.POST(
@@ -180,6 +189,29 @@ assert.equal(JSON.parse(state).tickets[0].payment, 'Paid')
 const saved = state
 assert.equal((await hook()).status, 200)
 assert.equal(state, saved)
+const deliveries = await Promise.all([
+  hook(null, 'second'),
+  hook(null, 'third', 'order.paid'),
+  hook(null, 'second'),
+])
+assert.deepEqual(
+  deliveries.map((r) => r.status),
+  [200, 200, 200],
+)
+const reconciled = JSON.parse(state)
+assert.deepEqual(reconciled.tickets[0].events.sort(), ['first', 'second', 'third'])
+assert.equal(reconciled.revision, JSON.parse(saved).revision + 2)
+assert.equal(reconciled.tickets[0].payment, 'Paid')
+console.log('Concurrent signed webhooks and duplicate delivery passed')
+conflicts = 1
+assert.equal((await hook(null, 'contended')).status, 200)
+assert.equal(JSON.parse(state).stock[0], 7)
+assert.equal(JSON.parse(state).tickets[0].events.at(-1), 'contended')
+conflicts = 3
+assert.equal((await hook(null, 'deferred')).status, 503)
+assert.equal(conflicts, 0)
+assert.equal(JSON.parse(state).tickets[0].events.includes('deferred'), false)
+assert.equal((await hook(null, 'deferred')).status, 200)
 payment.amount_refunded = 100
 await check(cfg, t)
 assert.equal(t.payment, 'Partially refunded')
