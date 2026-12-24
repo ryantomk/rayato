@@ -1,6 +1,8 @@
 # Rayato · Kochi Kitchen
 
-Rayato's restaurant storefront and kitchen dashboard, packaged for **Next.js 16, Node.js 24, Supabase and Vercel**. This repository runs independently of ChatGPT Sites. It does not include the hosted preview database, accounts, deployment IDs or credentials.
+[Netlify setup](NETLIFY.md)
+
+Rayato's restaurant storefront and kitchen dashboard, packaged for **Next.js 16, Node.js 24, Supabase and Netlify**. This repository runs independently of ChatGPT Sites. It does not include the hosted preview database, accounts, deployment IDs or credentials.
 
 [Launch checklist](LAUNCH.md) · [Owner guide](OWNER.md) · [Environment template](.env.example) · [Database setup](supabase/schema.sql)
 

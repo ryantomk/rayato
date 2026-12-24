@@ -6,7 +6,7 @@ import type { Kitchen } from './kitchen'
 
 const vars = process.env
 export const localDemo =
-  vars.NODE_ENV === 'development' && !vars.VERCEL && vars.RAYATO_LOCAL_DEMO === '1'
+  vars.NODE_ENV === 'development' && !vars.VERCEL && !vars.NETLIFY && vars.RAYATO_LOCAL_DEMO === '1'
 export const configured = !!(
   vars.SUPABASE_URL &&
   vars.SUPABASE_PUBLISHABLE_KEY &&

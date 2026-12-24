@@ -6,6 +6,7 @@ const base = new URL(process.env.SITE_URL || 'http://localhost:3000')
 const indexable =
   process.env.RAYATO_MODE === 'orders' &&
   process.env.VERCEL_ENV !== 'preview' &&
+  (!process.env.CONTEXT || process.env.CONTEXT === 'production') &&
   base.protocol === 'https:'
 const title = 'Rayato | Kuzhi Mandi, Grills & Fresh Juices in Kochi'
 const description =
