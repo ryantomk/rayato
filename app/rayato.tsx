@@ -217,7 +217,9 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
   const bulk = bulkQuantity(cart)
   const pay =
     !(bulk && mode === 'Delivery') && !paused && online(method)
-      ? method
+      ? !real && method === 'UPI / QR'
+        ? 'Card'
+        : method
       : mode === 'Delivery'
         ? 'Cash on delivery'
         : 'Pay at restaurant'

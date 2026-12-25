@@ -277,6 +277,7 @@ const order = {
 delete fixture.RAZORPAY_WEBHOOK_SECRET
 assert.equal((await change(order)).status, 409)
 fixture.RAZORPAY_WEBHOOK_SECRET = 'webhook'
+assert.equal((await change({ ...order, pay: 'UPI / QR' })).status, 409)
 const result = await change(order)
 assert.equal(result.status, 200)
 const mine = await result.json()
@@ -290,6 +291,13 @@ assert.equal((await change(accept, 1)).status, 200)
     priorFetch = global.fetch
   const kitchenState = JSON.parse(state)
   const held = kitchenState.stock[0]
+  globalThis.currentUser = { userId: 'buyer' }
+  kitchenState.tickets[0].pay = 'UPI / QR'
+  state = JSON.stringify(kitchenState)
+  const denied = await call(create, { ticket: accept.id })
+  assert.equal(denied.status, 409)
+  assert.match((await denied.json()).error, /UPI is unavailable/)
+  globalThis.currentUser = { userId: 'tester' }
   const old = Date.now() - 3600000
   Object.assign(kitchenState.tickets[0], {
     gatewayOrder: 'order_one',

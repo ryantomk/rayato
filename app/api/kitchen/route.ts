@@ -200,6 +200,8 @@ async function handle(req: Request) {
       return reply({ error: 'Request already saved. Check My account.' }, 409)
     if (real && (a.action === 'order' || a.action === 'book') && (!a.phone || !k.profile.open))
       return reply({ error: 'Check your phone number and ordering availability.' }, 409)
+    if (!real && a.action === 'order' && a.pay === 'UPI / QR')
+      return reply({ error: 'UPI is unavailable in test mode. Choose Card or cash.' }, 409)
     if (a.action === 'order' && !cfg && ['Card', 'UPI / QR'].includes(a.pay))
       return reply({ error: 'Online payments are paused. Choose an available pay-later method.' }, 409)
 

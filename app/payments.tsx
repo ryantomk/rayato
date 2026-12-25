@@ -32,7 +32,9 @@ export function Methods({
               <QrCode className="desktopPay" />
             </>
           ),
-          hint: (
+          hint: !real ? (
+            'Unavailable in test mode. Choose Card or cash.'
+          ) : (
             <>
               <span className="mobilePay">UPI app on mobile</span>
               <span className="desktopPay">QR checkout on desktop</span>
@@ -55,7 +57,7 @@ export function Methods({
           key={name}
           type="button"
           hidden={(bulk || (real && paused)) && i !== 2}
-          disabled={(bulk || paused) && i !== 2}
+          disabled={(!real && name === 'UPI / QR') || ((bulk || paused) && i !== 2)}
           aria-pressed={value === name}
           onClick={() => select(name)}
         >
@@ -95,6 +97,7 @@ type Props = {
 export function Payment({ real, t, admin, busy, testKey, send, close, refresh }: Props) {
   const [opening, setOpening] = useState(false)
   if (!t.payment) return null
+  const testUpi = !real && t.pay === 'UPI / QR'
   const event = (event: string) => {
     if (
       real &&
@@ -133,7 +136,7 @@ export function Payment({ real, t, admin, busy, testKey, send, close, refresh }:
     return data
   }
   async function launch() {
-    if (opening || !testKey) return
+    if (opening || testUpi || !testKey) return
     setOpening(true)
     let finished = false
     const finish = async (message: string) => {
@@ -236,6 +239,7 @@ export function Payment({ real, t, admin, busy, testKey, send, close, refresh }:
       {online(t.pay) && !testKey && <small>Online payments paused. Do not pay again.</small>}
       {!admin &&
         testKey &&
+        !testUpi &&
         !t.duplicate &&
         t.status === 'Accepted' &&
         online(t.pay) &&
@@ -248,20 +252,23 @@ export function Payment({ real, t, admin, busy, testKey, send, close, refresh }:
                 : 'Pay ₹' + money(t.total) + (real ? '' : ' · Razorpay test')}
           </button>
         )}
-      {!admin &&
-        !real &&
-        testKey &&
-        t.pay === 'UPI / QR' &&
-        ['Ready', 'Declined', 'Prepared'].includes(t.payment) && (
+      {testUpi &&
+        t.status === 'Accepted' &&
+        ['Ready', 'Declined', 'Prepared', 'Checking'].includes(t.payment) && (
           <small>
-            Test mode only. If prompted for a UPI ID, use success@razorpay or failure@razorpay. Do not
-            scan a QR code with a banking app.
+            UPI is unavailable in test mode.{' '}
+            {t.gatewayOrder
+              ? 'Check status before placing another order.'
+              : 'The kitchen can cancel this test order so you can reorder with Card or cash.'}
           </small>
         )}
       {testKey && (t.gatewayOrder || t.payment === 'Creating') && action('check', 'Check status')}
-      {admin && testKey && t.status === 'Accepted' && online(t.pay) && t.payment === 'Ready' && (
-        <small>Awaiting checkout. The buyer can pay in My account.</small>
-      )}
+      {admin &&
+        testKey &&
+        !testUpi &&
+        t.status === 'Accepted' &&
+        online(t.pay) &&
+        t.payment === 'Ready' && <small>Awaiting checkout. The buyer can pay in My account.</small>}
       {admin &&
         t.status === 'Accepted' &&
         t.payment === 'Due' &&

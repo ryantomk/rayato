@@ -43,6 +43,8 @@ export async function checkout(req: Request, mode: 'create' | 'verify') {
     }
     const conflict = () => reply({ error: 'Order changed. Refresh and check status.' }, 409)
     if (mode === 'create') {
+      if (config.RAYATO_MODE !== 'orders' && t.pay === 'UPI / QR')
+        return reply({ error: 'UPI is unavailable in test mode. Choose Card or cash.' }, 409)
       if (data.amount !== undefined && data.amount !== amount)
         return reply({ error: 'Amount does not match the order.' }, 400)
       if (
