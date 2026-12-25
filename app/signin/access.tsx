@@ -40,7 +40,7 @@ export default function Access({
       }
       location.replace(
         action === 'owner' || (action !== 'buyer' && location.hash === '#manage')
-          ? '/#manage'
+          ? '/dashboard'
           : location.hash === '#bag'
             ? '/#bag'
             : '/#menu',

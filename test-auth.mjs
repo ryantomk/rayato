@@ -94,7 +94,10 @@ for (const intent of ['manage', 'bag', 'https://other.example']) {
   assert.ok([...jar.values()].some((c) => c.name.includes('code-verifier') && c.httpOnly))
   if (intent.startsWith('https')) jar.get('rayato-return').value = '//other.example'
   const target = intent.startsWith('https') ? 'menu' : intent
-  await follow('code=valid&next=https://other.example', '/#' + target)
+  await follow(
+    'code=valid&next=https://other.example',
+    target === 'manage' ? '/dashboard' : '/#' + target,
+  )
   assert.ok([...jar.values()].some((c) => c.name.endsWith('-auth-token') && c.httpOnly))
   assert(!jar.has('rayato-return'))
   await follow('code=valid', '/signin?link=expired#menu')

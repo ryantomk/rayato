@@ -56,7 +56,7 @@ After Git integration, merging into the Vercel production branch may publish aut
 
 | File | Purpose |
 | --- | --- |
-| [app/page.tsx](app/page.tsx) | Menu, bag, favourites, checkout, reservations, reviews, journal and owner panels |
+| [app/rayato.tsx](app/rayato.tsx) | Menu, bag, favourites, checkout, reservations, reviews, journal and owner panels |
 | [app/globals.css](app/globals.css) | Responsive layout, colours, typography and motion |
 | [app/kitchen.ts](app/kitchen.ts) | Initial catalogue, portions, GST, limits, table allocation and order transitions |
 | [app/restaurant.tsx](app/restaurant.tsx) | Contact, Maps, WhatsApp and restaurant settings |

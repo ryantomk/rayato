@@ -17,7 +17,7 @@ The repository is a release candidate. GitHub stores code. Vercel runs the web a
 2. Import `ryantomk/rayato`. Choose Next.js, repository root, Node.js 24, npm and the default build command. No static export or custom output directory is needed.
 3. Use the environment settings below. Start with a test deployment. Do not assign production secrets to previews or untrusted branches. Protect previews, while ensuring the payment webhook can reach a stable staging URL.
 4. Deploy. Set `SITE_URL` and the Supabase Site URL to the exact HTTPS origin used to sign in. Under Authentication → URL Configuration add that origin followed by `/auth/callback` to Redirect URLs. Avoid wildcards. Redeploy after changes. Remove local redirects before launch and restrict production to the approved origin.
-5. Visit `/#manage`, sign in with the owner email and check the kitchen. Check that a different customer cannot see its requests, payments, settings or inventory controls.
+5. Visit `/dashboard`, sign in with the owner email and check the kitchen. Check that a different customer cannot see its requests, payments, settings or inventory controls.
 
 | Vercel variable | Value |
 | --- | --- |
@@ -49,7 +49,7 @@ code .env.local
 ```
 
 3. Set `SITE_URL=http://127.0.0.1:3000`, `RAYATO_LOCAL_DEMO=0`, `RAYATO_MODE=test`, and `RAYATO_LIVE_APPROVED=no`. Add your project's URL, publishable key and secret key using the variable names in the table. Leave Razorpay blank. Never commit this file or paste keys in messages.
-4. Save the file and run `npm.cmd run dev`. Open [owner sign-in](http://127.0.0.1:3000/signin#manage) in the browser you use for email. If no owner is set, sign-in will show restricted access. This is expected. Copy the verified owner's UUID from Supabase Authentication → Users into `RAYATO_OWNER_ID` in the private file. Restart the server and open [the kitchen](http://127.0.0.1:3000/#manage).
+4. Save the file and run `npm.cmd run dev`. Open [owner sign-in](http://127.0.0.1:3000/signin#manage) in the browser you use for email. If no owner is set, sign-in will show restricted access. This is expected. Copy the verified owner's UUID from Supabase Authentication → Users into `RAYATO_OWNER_ID` in the private file. Restart the server and open [the kitchen](http://127.0.0.1:3000/dashboard).
 
 ## 3. Exercise test checkout
 

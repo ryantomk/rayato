@@ -1570,12 +1570,6 @@ dialog button:disabled {
     gap: 10px;
   }
 }
-dialog.ownerPanel {
-  width: min(1120px, 97vw);
-  height: 92dvh;
-  padding-inline: clamp(14px, 3vw, 34px);
-  background: #fbf7f1;
-}
 .dashboardShell {
   display: grid;
   gap: 18px;
@@ -1939,28 +1933,18 @@ dialog.ownerPanel {
   justify-self: start;
   border-radius: 12px;
 }
-.ownerPanel article .row {
+.kitchenPage article .row {
   flex-wrap: wrap;
   gap: 8px;
 }
-.ownerPanel form.row label {
+.kitchenPage form.row label {
   flex: 1 1 90px;
 }
-.ownerPanel article .row strong {
+.kitchenPage article .row strong {
   font-size: 14px;
   color: #823016;
 }
 @media (max-width: 760px) {
-  dialog.ownerPanel {
-    width: 100vw;
-    height: 100dvh;
-    max-height: 100dvh;
-    border-radius: 0;
-    padding-inline: 14px;
-  }
-  .ownerPanel .top {
-    padding: 13px 0;
-  }
   .metricGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -2188,12 +2172,6 @@ dialog .receipt .row {
   }
 }
 @media (max-width: 760px) {
-  dialog.ownerPanel {
-    max-width: 100vw;
-    margin: 0;
-    padding-inline: 12px;
-  }
-  .ownerPanel .top h2 { font-size: 26px; }
   .dashboardShell { gap: 12px; }
   .ownerHead { padding: 12px; gap: 10px; }
   .ownerHead b { font-size: 16px; }
@@ -2214,4 +2192,44 @@ dialog .receipt .row {
 }
 .paymentGroup h3 {
   margin: 0 0 12px;
+}
+
+.kitchenPage {
+  width: min(1320px, 94%);
+  margin: 0 auto;
+  padding: 24px 0 60px;
+  overflow-wrap: anywhere;
+}
+.kHeading, .kHeading > div, .kAlerts, .kControls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.kHeading, .kAlerts { justify-content: space-between; flex-wrap: wrap; }
+.kHeading { margin-bottom: 22px; }
+.kHeading h1 { margin: 0; font-size: clamp(24px, 3vw, 36px); line-height: 1.12; letter-spacing: -1px; }
+.kHeading .brand { font-size: 29px; padding-right: 18px; border-right: 1px solid var(--line); }
+.kHeading .brand img { width: 36px; }
+.kitchenPage :is(.solid, .outline) { min-height: 44px; padding-inline: 15px; }
+.kitchenPage :is(.group, form) { margin-top: 14px; }
+.kitchenPage .group, .kitchenPage .ownerActions { flex-wrap: wrap; }
+.kitchenPage .dashboardShell > *, .kitchenPage article { min-width: 0; }
+.kitchenPage button:disabled { cursor: not-allowed; }
+.kAlerts { background: #f6ecdd; border-radius: 16px; padding: 10px 16px; }
+.kControls .outline { white-space: nowrap; background: white; }
+.kControls .outline[aria-pressed=true] { color: #205537; border-color: #a5bca4; background: #eff8eb; }
+.kitchenPage .dashboardNav { scroll-margin-top: 16px; }
+@media (max-width: 760px) {
+  .kitchenPage { padding-top: 14px; }
+  .kHeading > div { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .kHeading { gap: 6px; margin-bottom: 14px; }
+  .kHeading .brand { border: none; font-size: 23px; min-height: 28px; }
+  .kHeading .brand img { width: 26px; }
+  .kHeading h1 { font-size: 21px; }
+  .kHeading .outline { font-size: 13px; padding-inline: 10px; }
+  .kAlerts, .kControls { gap: 8px; padding: 0; }
+  .kAlerts { padding: 10px; }
+  .kControls small { font-size: 12px; }
+  .kControls .outline { font-size: 13px; padding-inline: 9px; gap: 5px; }
+  .kAlerts > div:last-child:not(:empty), .kAlerts .solid { width: 100%; }
 }

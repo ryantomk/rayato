@@ -38,7 +38,7 @@ export async function GET(request: Request) {
     )
     if (error || !data.session) return finish(retry)
     jar.set('rayato-return', '', { path: '/auth/callback', maxAge: 0, httpOnly: true, sameSite: 'lax' })
-    return finish('/#' + destination)
+    return finish(destination === 'manage' ? '/dashboard' : '/#' + destination)
   } catch {
     return finish(retry)
   }

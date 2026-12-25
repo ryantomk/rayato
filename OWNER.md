@@ -1,6 +1,6 @@
 # Using Rayato from your phone
 
-Bookmark the restaurant website with `/#manage` at the end. Sign in with your verified owner email. The customer sign-in page cannot grant kitchen access.
+Bookmark the restaurant website with `/dashboard` at the end. Sign in with your verified owner email. The customer sign-in page cannot grant kitchen access.
 
 ## Start a shift
 
@@ -32,3 +32,7 @@ For an accepted order with a verified full refund, use **Payments → Needs atte
 - WhatsApp opens a message draft. The visitor chooses whether to send it. A message alone does not create an order, payment or reservation.
 
 Sign out on shared devices. The browser retains favourites and bag quantities locally. Sign out and clear site data if needed.
+
+## Request alerts
+
+Open /dashboard and tap Turn on sound. Listen for the sample and keep this tab open. Repeat after reloading. New orders and bookings trigger a banner and one chime per batch on the next 12-second refresh. Browsers may pause checks or sound on a locked device or background tab. Use one active dashboard tab per device to avoid duplicate sounds.
