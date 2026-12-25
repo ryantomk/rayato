@@ -315,24 +315,6 @@ export function Totals({ tickets }: { tickets: Ticket[] }) {
           </div>
         ))}
       </div>
-      <h3>Needs attention</h3>
-      <small>
-        {
-          tickets.filter(
-            (t) =>
-              t.duplicate ||
-              [
-                'Creating',
-                'Checking',
-                'Expired',
-                'Refund due',
-                'Declined',
-                'Partially refunded',
-              ].includes(t.payment!),
-          ).length
-        }{' '}
-        payment records to review
-      </small>
     </>
   )
 }

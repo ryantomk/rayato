@@ -2206,3 +2206,12 @@ dialog .receipt .row {
   .metricGrid button b { font-size: 24px; }
   .metricGrid button em { font-size: 12px; }
 }
+
+.paymentGroup {
+  margin-top: 24px;
+  border-top: 1px solid #dfd7cc;
+  padding-top: 16px;
+}
+.paymentGroup h3 {
+  margin: 0 0 12px;
+}

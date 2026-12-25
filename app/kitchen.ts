@@ -204,6 +204,18 @@ export type Ticket = {
   seats: number
   created: string
 }
+export function paymentGroup(t: Ticket) {
+  if (!t.payment) return null
+  if (
+    t.duplicate ||
+    ['Creating', 'Checking', 'Expired', 'Refund due', 'Declined', 'Partially refunded'].includes(
+      t.payment,
+    ) ||
+    (t.payment === 'Refunded' && t.status === 'Accepted')
+  )
+    return 'Needs attention'
+  return ['Requested', 'Accepted'].includes(t.status) ? 'Active payments' : 'Payment history'
+}
 export function initial() {
   return {
     profile: { ...defaults },
@@ -225,6 +237,7 @@ const phone = z
   .regex(/^[6-9]\d{9}$/)
   .optional()
 const actions = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('closeRefund'), id }),
   z.object({
     action: z.literal('order'),
     phone,
@@ -331,6 +344,23 @@ export function update(k: Kitchen, input: z.infer<typeof requestSchema>) {
         throw Error('Choose a future date and time in Kochi.')
       if (!tableFor(k, a.slot, a.seats)) throw Error('This time is booked. Please choose another.')
       k.tickets.unshift({ ...ticket, ...a, kind: 'Table' })
+      break
+    }
+    case 'closeRefund': {
+      const t = k.tickets.find((t) => t.id === a.id)
+      if (
+        !t ||
+        t.status !== 'Accepted' ||
+        t.payment !== 'Refunded' ||
+        t.duplicate ||
+        !t.capture ||
+        !t.gatewayOrder ||
+        t.total <= 0 ||
+        t.refunded !== Math.round(t.total * 100)
+      )
+        throw Error('A verified full refund is required to close this order.')
+      // Refunds do not establish whether food was prepared. Keep stock unchanged.
+      t.status = 'Closed'
       break
     }
     case 'status': {

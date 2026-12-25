@@ -227,6 +227,45 @@ globalThis.currentUser = { userId: 'buyer' }
 state = JSON.stringify(initial())
 const change = (change, revision = 0) =>
   call(kitchen.POST, { revision, key: crypto.randomUUID(), change })
+{
+  const { paymentGroup } = await import('./app/kitchen.ts')
+  const savedState = state
+  const id = crypto.randomUUID()
+  const close = { action: 'closeRefund', id }
+  const refunded = { ...t, id, buyer: 'buyer', status: 'Accepted', lines: [1], reserved: true }
+  assert.equal(paymentGroup(refunded), 'Needs attention')
+  assert.equal(paymentGroup({ ...refunded, payment: 'Due' }), 'Active payments')
+  assert.equal(
+    paymentGroup({ ...refunded, status: 'Completed', payment: 'Collected' }),
+    'Payment history',
+  )
+  assert.equal(paymentGroup({ ...refunded, status: 'Completed', duplicate: 'other' }), 'Needs attention')
+  const mock = (changes) => JSON.stringify({ ...initial(), tickets: [{ ...refunded, ...changes }] })
+  state = mock({})
+  assert.equal((await change(close)).status, 403)
+  globalThis.currentUser = { userId: 'tester' }
+  for (const patch of [
+    { refunded: 1 },
+    { payment: 'Paid' },
+    { duplicate: 'other' },
+    { capture: undefined },
+    { payment: 'Partially refunded' },
+  ]) {
+    state = mock(patch)
+    assert.equal((await change(close)).status, 409)
+  }
+  state = mock({})
+  assert.equal((await change(close)).status, 200)
+  const done = JSON.parse(state)
+  assert.deepEqual(done.stock, initial().stock)
+  assert.equal(done.tickets[0].payment, 'Refunded')
+  assert.equal(done.tickets[0].status, 'Closed')
+  assert.equal(paymentGroup(done.tickets[0]), 'Payment history')
+  assert.equal((await change(close, 1)).status, 409)
+  state = savedState
+  globalThis.currentUser = { userId: 'buyer' }
+  console.log('Owner-only refund closure, inventory and payment groups passed')
+}
 const order = {
   action: 'order',
   kind: 'Pickup',

@@ -21,6 +21,8 @@ Bookmark the restaurant website with `/#manage` at the end. Sign in with your ve
 
 **Checking** or **Creating** means the outcome is uncertain. Use Check status on that ticket and compare against the Razorpay dashboard. Do not ask for a second payment. A dismissed modal with no confirmed attempt may need manual review. Escalate unresolved attempts to the operator.
 
+For an accepted order with a verified full refund, use **Payments → Needs attention → Close refunded order**. This moves it to payment history without issuing another refund or restoring stock. Adjust only reusable portions in Inventory.
+
 **Paid** requires verified gateway capture. A signature check by itself is insufficient. Multiple captures, partial refunds and pending refunds require review. Issue online refunds in the authorized merchant dashboard. Confirm the result there and refresh the original ticket. This app does not issue refunds or reconcile bank settlements. For cash refunds, return the money first, then record it. Confirm any stock restoration matches the kitchen's actual usable inventory.
 
 ## Bookings, reviews and journal

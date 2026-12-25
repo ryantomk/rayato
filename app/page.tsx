@@ -37,6 +37,7 @@ import {
   mapUrl,
   cashRule,
   bulkQuantity,
+  paymentGroup,
   online,
   dishes,
   menu,
@@ -119,13 +120,7 @@ export default function Page() {
   }, [panel])
   const [queue, setQueue] = useState('Active')
   const active = k.tickets.filter((t) => ['Requested', 'Accepted'].includes(t.status))
-  const attention = k.tickets.filter(
-    (t) =>
-      t.duplicate ||
-      ['Creating', 'Checking', 'Expired', 'Refund due', 'Declined', 'Partially refunded'].includes(
-        t.payment || '',
-      ),
-  ).length
+  const attention = k.tickets.filter((t) => paymentGroup(t) === 'Needs attention').length
   const revenue = k.tickets
     .filter((t) => !t.duplicate && ['Paid', 'Collected'].includes(t.payment || ''))
     .reduce((sum, t) => sum + t.total, 0)
@@ -651,7 +646,24 @@ export default function Page() {
         ) : (
           <small>{t.pay} · Nothing submitted</small>
         )}
-        {admin && ['Requested', 'Accepted'].includes(t.status) && (
+        {admin && t.status === 'Accepted' && t.payment === 'Refunded' && !t.duplicate && (
+          <div className="payState">
+            <small>
+              Fully refunded. Closing keeps stock unchanged. Adjust reusable stock in Inventory.
+            </small>
+            <button
+              className="outline"
+              disabled={busy}
+              onClick={() => {
+                if (confirm('Close this refunded order? Stock stays unchanged and no money will move.'))
+                  send({ action: 'closeRefund', id: t.id })
+              }}
+            >
+              Close refunded order
+            </button>
+          </div>
+        )}
+        {admin && t.payment !== 'Refunded' && ['Requested', 'Accepted'].includes(t.status) && (
           <div className="group">
             {[t.status === 'Requested' ? 'Accepted' : 'Completed', 'Cancelled'].map((status, i) => (
               <button
@@ -1547,32 +1559,22 @@ export default function Page() {
                     )}
                   </div>
                   <Totals tickets={k.tickets} />
-                  {k.tickets
-                    .filter((t) => t.payment)
-                    .sort(
-                      (a, b) =>
-                        Number(
-                          [
-                            'Creating',
-                            'Checking',
-                            'Expired',
-                            'Refund due',
-                            'Declined',
-                            'Partially refunded',
-                          ].includes(b.payment!),
-                        ) -
-                        Number(
-                          [
-                            'Creating',
-                            'Checking',
-                            'Expired',
-                            'Refund due',
-                            'Declined',
-                            'Partially refunded',
-                          ].includes(a.payment!),
-                        ),
+                  {(['Needs attention', 'Active payments', 'Payment history'] as const).map((group) => {
+                    const records = k.tickets.filter((t) => paymentGroup(t) === group)
+                    if (!records.length && group !== 'Payment history') return null
+                    return (
+                      <section key={group} className="paymentGroup">
+                        <h3>
+                          {group} · {records.length}
+                        </h3>
+                        {records.length ? (
+                          <div className="orderList">{records.map((t) => ticket(t, true))}</div>
+                        ) : (
+                          <small>No closed orders yet.</small>
+                        )}
+                      </section>
                     )
-                    .map((t) => ticket(t, true))}
+                  })}
                 </>
               )}
               {tab === 'Requests' && (
