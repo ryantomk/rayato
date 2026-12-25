@@ -75,6 +75,7 @@ export async function checkout(req: Request, mode: 'create' | 'verify') {
           return conflict()
         }
       }
+      t.checkoutAt = Date.now()
       t.payment = 'Checking'
       if (!(await save())) return conflict()
     } else {

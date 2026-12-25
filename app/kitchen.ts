@@ -186,6 +186,7 @@ export type Ticket = {
   refunded?: number
   payment?: string
   phoneConfirmed?: boolean
+  checkoutAt?: number
   gatewayOrder?: string
   capture?: string
   duplicate?: string
@@ -364,7 +365,7 @@ export function update(k: Kitchen, input: z.infer<typeof requestSchema>) {
           if (
             t.payment === 'Creating' ||
             t.payment === 'Checking' ||
-            (t.gatewayOrder && t.payment !== 'Paid')
+            (t.gatewayOrder && !['Paid', 'Expired'].includes(t.payment))
           )
             throw Error('Resolve the payment first.')
           t.payment = ['Collected', 'Paid'].includes(t.payment) ? 'Refund due' : 'Voided'

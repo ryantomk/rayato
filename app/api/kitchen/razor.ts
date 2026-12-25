@@ -152,10 +152,43 @@ export async function check(cfg: Settings, t: Ticket) {
     t.refunded = Math.max(t.refunded || 0, p.amount_refunded)
     if (t.refunded === amount) t.payment = 'Refunded'
     else if (t.refunded > 0) t.payment = 'Partially refunded'
-    else if (['Checking', 'Declined', 'Prepared'].includes(t.payment || ''))
+    else if (['Checking', 'Declined', 'Prepared', 'Expired', 'Voided'].includes(t.payment || ''))
       t.payment = t.status === 'Accepted' ? 'Paid' : 'Refund due'
   }
-  if (!t.capture && items.length)
-    t.payment = items.every((p) => p.status === 'failed') ? 'Declined' : 'Checking'
+  if (!t.capture && t.status === 'Accepted') {
+    const failedOnly = items.every(
+      (p: { status: string; captured: boolean }) => p.status === 'failed' && p.captured === false,
+    )
+    if (items.length) t.payment = failedOnly ? 'Declined' : 'Checking'
+    else if (t.payment === 'Expired') t.payment = 'Checking'
+    // This is a local checkout deadline. A later capture must still be reconciled.
+    const cutoff = Date.now() - 30 * 60_000
+    if (failedOnly && (t.checkoutAt ?? Date.parse(t.created)) <= cutoff) {
+      const order = await api(cfg, '/' + t.gatewayOrder)
+      if (
+        order.id !== t.gatewayOrder ||
+        order.receipt !== t.id ||
+        order.amount !== amount ||
+        order.currency !== 'INR' ||
+        !Number.isSafeInteger(order.created_at) ||
+        order.created_at <= 0
+      )
+        throw Error('Order mismatch')
+      const last = Math.max(
+        order.created_at * 1000,
+        ...items.map((p: { created_at: number }) =>
+          Number.isSafeInteger(p.created_at) && p.created_at > 0 ? p.created_at * 1000 : Infinity,
+        ),
+      )
+      if (
+        order.amount_paid !== 0 ||
+        order.amount_due !== amount ||
+        order.attempts !== items.length ||
+        order.status !== (items.length ? 'attempted' : 'created')
+      )
+        t.payment = 'Checking'
+      else if (last <= cutoff) t.payment = 'Expired'
+    }
+  }
   return before !== JSON.stringify(t)
 }

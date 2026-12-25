@@ -114,7 +114,9 @@ export default function Page() {
   const attention = k.tickets.filter(
     (t) =>
       t.duplicate ||
-      ['Creating', 'Checking', 'Refund due', 'Declined', 'Partially refunded'].includes(t.payment || ''),
+      ['Creating', 'Checking', 'Expired', 'Refund due', 'Declined', 'Partially refunded'].includes(
+        t.payment || '',
+      ),
   ).length
   const revenue = k.tickets
     .filter((t) => !t.duplicate && ['Paid', 'Collected'].includes(t.payment || ''))
@@ -241,6 +243,53 @@ export default function Page() {
       clearInterval(timer)
     }
   }, [connected, busy, panel, tab])
+  const checkedAt = useRef(new Map<string, number>())
+  useEffect(() => {
+    if (
+      !connected ||
+      !testKey ||
+      busy ||
+      !(
+        panel === 'My account' ||
+        (panel === 'Kitchen dashboard' && ['Requests', 'Payments'].includes(tab))
+      )
+    )
+      return
+    const timer = window.setInterval(async () => {
+      if (document.hidden || lock.current) return
+      const now = Date.now()
+      const ticket = k.tickets.find(
+        (t) =>
+          t.status === 'Accepted' &&
+          !t.duplicate &&
+          (t.gatewayOrder || t.payment === 'Creating') &&
+          ['Checking', 'Declined', 'Creating', 'Prepared'].includes(t.payment || '') &&
+          now - (t.checkoutAt ?? Date.parse(t.created)) > 60000 &&
+          now - (checkedAt.current.get(t.id) || 0) > 120000,
+      )
+      if (!ticket) return
+      checkedAt.current.set(ticket.id, now)
+      try {
+        const res = await fetch('/api/kitchen', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'X-Rayato': 'preview' },
+          body: JSON.stringify({
+            revision: k.revision,
+            key: crypto.randomUUID(),
+            change: { action: 'payment', event: 'check', id: ticket.id },
+          }),
+        })
+        if (res.status === 409) return
+        if (!res.ok) throw Error()
+        const next = await res.json()
+        if (!lock.current && (next.manager || next.customer))
+          setK((old) => (next.revision > old.revision ? next : old))
+      } catch {
+        if (!lock.current) E('Could not confirm payment. Check status before retrying.')
+      }
+    }, 8000)
+    return () => window.clearInterval(timer)
+  }, [connected, testKey, busy, panel, tab, k])
   const [restored, restore] = useState(false)
   useEffect(() => {
     if (!restored) return
@@ -604,7 +653,7 @@ export default function Page() {
                   (status === 'Cancelled' &&
                     (t.payment === 'Creating' ||
                       t.payment === 'Checking' ||
-                      (!!t.gatewayOrder && t.payment !== 'Paid')))
+                      (!!t.gatewayOrder && !['Paid', 'Expired'].includes(t.payment || ''))))
                 }
                 onClick={() => {
                   if (
@@ -1472,6 +1521,7 @@ export default function Page() {
                           [
                             'Creating',
                             'Checking',
+                            'Expired',
                             'Refund due',
                             'Declined',
                             'Partially refunded',
@@ -1481,6 +1531,7 @@ export default function Page() {
                           [
                             'Creating',
                             'Checking',
+                            'Expired',
                             'Refund due',
                             'Declined',
                             'Partially refunded',

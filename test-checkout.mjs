@@ -246,6 +246,73 @@ const accept = { action: 'status', id: mine.tickets[0].id, status: 'Accepted' }
 assert.equal((await change(accept, 1)).status, 403)
 globalThis.currentUser = { userId: 'tester' }
 assert.equal((await change(accept, 1)).status, 200)
+{
+  const original = state,
+    priorFetch = global.fetch
+  const kitchenState = JSON.parse(state)
+  const held = kitchenState.stock[0]
+  const old = Date.now() - 3600000
+  Object.assign(kitchenState.tickets[0], {
+    gatewayOrder: 'order_one',
+    payment: 'Checking',
+    created: new Date(old).toISOString(),
+    pay: 'UPI / QR',
+  })
+  state = JSON.stringify(kitchenState)
+  let attempts = []
+  let gateway = {
+    id: 'order_one',
+    receipt: accept.id,
+    currency: 'INR',
+    amount: 27615,
+    amount_paid: 0,
+    amount_due: 27615,
+    attempts: 0,
+    status: 'created',
+    created_at: Math.floor(old / 1000),
+  }
+  global.fetch = async (url) => Response.json(url.endsWith('/payments') ? { items: attempts } : gateway)
+  const recheck = { action: 'payment', event: 'check', id: accept.id }
+  const cancel = { ...accept, status: 'Cancelled' }
+  const submit = async (action) => (await change(action, JSON.parse(state).revision)).status
+  const current = () => JSON.parse(state).tickets[0]
+  gateway.amount_paid = 100
+  assert.equal(await submit(recheck), 200)
+  assert.equal(current().payment, 'Checking')
+  gateway.amount_paid = 0
+  assert.equal(await submit(recheck), 200)
+  assert.equal(current().payment, 'Expired')
+  const expired = state
+  assert.equal(JSON.parse(state).stock[0], held)
+  globalThis.currentUser = { userId: 'buyer' }
+  assert.equal(await submit(cancel), 403)
+  assert.equal((await call(create, { ticket: accept.id })).status, 409)
+  globalThis.currentUser = { userId: 'tester' }
+  attempts = [{ ...payment, status: 'authorized', captured: false, amount_refunded: 0 }]
+  assert.equal(await submit(cancel), 409)
+  assert.equal(current().payment, 'Checking')
+  assert.equal(JSON.parse(state).stock[0], held)
+  state = expired
+  attempts = [{ ...payment, amount_refunded: 0 }]
+  assert.equal(await submit(cancel), 409)
+  assert.equal(current().payment, 'Paid')
+  assert.equal(JSON.parse(state).stock[0], held)
+  state = expired
+  attempts = []
+  assert.equal(await submit(cancel), 200)
+  assert.equal(current().status, 'Cancelled')
+  assert.equal(await submit(cancel), 409)
+  assert.equal(JSON.parse(state).stock[0], held + 1)
+  attempts = [{ ...payment, amount_refunded: 0 }]
+  assert.equal((await hook(null, 'late')).status, 200)
+  assert.equal(current().payment, 'Refund due')
+  assert.equal(JSON.parse(state).stock[0], held + 1)
+  state = original
+  global.fetch = priorFetch
+  console.log(
+    'Abandoned UPI, pending authorization, cancellation race, single restock and late capture passed',
+  )
+}
 assert.equal((await call(create, { ticket: accept.id })).status, 400)
 globalThis.currentUser = { userId: 'buyer2' }
 assert.equal((await (await get()).json()).tickets.length, 0)

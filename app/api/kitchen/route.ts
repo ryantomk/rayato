@@ -175,6 +175,28 @@ async function handle(req: Request) {
     if (a.action === 'order' && !cfg && ['Card', 'UPI / QR'].includes(a.pay))
       return reply({ error: 'Online payments are paused. Choose an available pay-later method.' }, 409)
 
+    if (a.action === 'status' && a.status === 'Cancelled') {
+      const t = k.tickets.find((x) => x.id === a.id)
+      if (t?.payment === 'Expired') {
+        if (
+          !manager ||
+          !cfg ||
+          !t.gatewayOrder ||
+          t.capture ||
+          t.duplicate ||
+          t.status !== 'Accepted' ||
+          input.data.revision !== k.revision
+        )
+          return reply({ error: 'Refresh before cancelling.' }, 409)
+        await check(cfg, t)
+        if (t.payment !== 'Expired') {
+          const previous = k.revision++
+          if (!(await writeKitchen(k, previous)))
+            return reply({ error: 'Refresh and check payment again.' }, 409)
+          return reply({ error: 'Payment changed. Stock is still reserved. Review the order.' }, 409)
+        }
+      }
+    }
     if (a.action === 'payment' && a.event === 'check') {
       if (!cfg || input.data.revision !== k.revision || k.keys.includes(input.data.key))
         return reply({ error: 'Refresh before checking this payment.' }, 409)

@@ -218,6 +218,13 @@ export function Payment({ real, t, admin, busy, testKey, send, close, refresh }:
       {t.payment === 'Checking' && (
         <small>Checking payment. If you attempted payment, do not pay again.</small>
       )}
+      {t.payment === 'Expired' && (
+        <small>
+          {admin
+            ? 'Checkout timed out. Stock is held. Cancel to recheck payment and return items to stock.'
+            : 'Checkout timed out. Do not pay again. Contact the kitchen about this order.'}
+        </small>
+      )}
       {t.duplicate && <small>Second capture · Review before fulfilment</small>}
       {t.payment === 'Creating' && (
         <small>Confirming the order with Razorpay. Do not place another order.</small>
@@ -294,6 +301,7 @@ export function Totals({ tickets }: { tickets: Ticket[] }) {
             'Creating',
             'Due',
             'Ready',
+            'Expired',
             'Checking',
             'Declined',
             'Awaiting acceptance',
@@ -315,12 +323,17 @@ export function Totals({ tickets }: { tickets: Ticket[] }) {
           tickets.filter(
             (t) =>
               t.duplicate ||
-              ['Creating', 'Checking', 'Refund due', 'Declined', 'Partially refunded'].includes(
-                t.payment!,
-              ),
+              [
+                'Creating',
+                'Checking',
+                'Expired',
+                'Refund due',
+                'Declined',
+                'Partially refunded',
+              ].includes(t.payment!),
           ).length
         }{' '}
-        payments to review
+        payment records to review
       </small>
     </>
   )
