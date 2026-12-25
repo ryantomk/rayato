@@ -169,7 +169,7 @@ export function tableFor(k: Kitchen, slot: string, seats: number, skip = '') {
     (b) =>
       b.id !== skip &&
       b.slot &&
-      b.status === 'Accepted' &&
+      ['Accepted', 'Completed'].includes(b.status) &&
       Math.abs(Date.parse(b.slot + '+05:30') - Date.parse(slot + '+05:30')) < 90 * 60000,
   )
   const small = others.filter((b) => (b.tableSize || b.seats) <= 2).length
@@ -371,6 +371,8 @@ export function update(k: Kitchen, input: z.infer<typeof requestSchema>) {
           t.payment = ['Collected', 'Paid'].includes(t.payment) ? 'Refund due' : 'Voided'
         }
       }
+      if (t.slot && a.status === 'Completed' && !(Date.parse(t.slot + '+05:30') <= Date.now()))
+        throw Error('Complete this reservation only after the scheduled start in Kochi.')
       if (t.slot && a.status === 'Accepted') {
         const table = tableFor(k, t.slot, t.seats, t.id)
         if (!table || new Date(t.slot + '+05:30').getTime() <= Date.now())

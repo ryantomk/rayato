@@ -25,7 +25,7 @@ Bookmark the restaurant website with `/#manage` at the end. Sign in with your ve
 
 ## Bookings, reviews and journal
 
-- Accepting a reservation allocates a table in a 90-minute slot, in India time. Parties of one or two use a small table first, then a large table if available. Groups of three to six require a large table. Arrange larger parties directly. Only acceptance confirms the booking.
+- Accepting a reservation allocates a table in a 90-minute slot, in India time. Parties of one or two use a small table first, then a large table if available. Groups of three to six require a large table. Arrange larger parties directly. Only acceptance confirms the booking. Complete a served booking from its scheduled start onward. Completed bookings still count toward that slot. Cancel an unused reservation to release the table.
 - Reviews remain private until approved. Never publish personal information in a review or journal entry. Keep the guest informed by phone when a change needs attention.
 - WhatsApp opens a message draft. The visitor chooses whether to send it. A message alone does not create an order, payment or reservation.
 

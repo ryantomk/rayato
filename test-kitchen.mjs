@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { menu, dishes, chest, bill, initial, requestSchema, update } from './app/kitchen.ts'
+import { tableFor, menu, dishes, chest, bill, initial, requestSchema, update } from './app/kitchen.ts'
 const k = initial()
 function send(change, key = crypto.randomUUID(), revision = k.revision) {
   return update(k, requestSchema.parse({ change, key, revision }))
@@ -23,6 +23,38 @@ assert.equal(k.stock[0], 20)
 assert.throws(() => send({ action: 'status', id: key, status: 'Cancelled' }))
 const book = { action: 'book', details: 'Test', seats: 2, slot: '2099-12-25T18:30' }
 assert.throws(() => send({ ...book, slot: '2000-01-01T12:00' }))
+{
+  const tables = initial()
+  tables.profile.small = 10
+  tables.profile.large = 8
+  const apply = (change) =>
+    update(tables, requestSchema.parse({ key: crypto.randomUUID(), revision: tables.revision, change }))
+  const reserve = (seats) => {
+    apply({ ...book, seats })
+    const id = tables.tickets[0].id
+    apply({ action: 'status', status: 'Accepted', id })
+    return id
+  }
+  for (let n = 0; n < 8; n++) reserve(6)
+  assert.throws(() => apply({ ...book, seats: 6 }))
+  for (let n = 0; n < 10; n++) reserve(2)
+  assert.equal(tableFor(tables, book.slot, 1), 0)
+  assert.equal(tableFor(tables, '2099-12-25T20:00', 6), 6)
+  const complete = { action: 'status', id: tables.tickets.at(-1).id, status: 'Completed' }
+  const now = Date.now
+  try {
+    Date.now = () => Date.parse(book.slot + '+05:30') - 1
+    assert.throws(() => apply(complete), /scheduled start/)
+    Date.now = () => Date.parse(book.slot + '+05:30')
+    apply(complete)
+    assert.equal(tableFor(tables, book.slot, 6), 0)
+  } finally {
+    Date.now = now
+  }
+  apply({ ...complete, id: tables.tickets.at(-2).id, status: 'Cancelled' })
+  assert.equal(tableFor(tables, book.slot, 6), 6)
+  console.log('Full capacity, IST completion boundary, completed slot hold and cancellation passed')
+}
 k.profile.small = 1
 k.profile.large = 0
 send(book)

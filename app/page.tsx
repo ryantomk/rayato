@@ -110,6 +110,13 @@ export default function Page() {
   const [access, setAccess] = useState('')
   const manager = !!(k as Kitchen & { manager?: boolean; customer?: boolean }).manager
   const requestRef = useRef<{ body: string; key: string } | null>(null)
+  const [clock, setClock] = useState(Date.now)
+  useEffect(() => {
+    if (panel !== 'Kitchen dashboard') return
+    setClock(Date.now())
+    const timer = window.setInterval(() => setClock(Date.now()), 15000)
+    return () => window.clearInterval(timer)
+  }, [panel])
   const [queue, setQueue] = useState('Active')
   const active = k.tickets.filter((t) => ['Requested', 'Accepted'].includes(t.status))
   const attention = k.tickets.filter(
@@ -562,6 +569,7 @@ export default function Page() {
           <strong>{t.status}</strong>
         </div>
         <small>
+          {t.slot && 'Requested on '}
           {new Intl.DateTimeFormat('en-IN', {
             timeZone: 'Asia/Kolkata',
             dateStyle: 'medium',
@@ -571,7 +579,7 @@ export default function Page() {
         </small>
         {t.slot ? (
           <p>
-            {t.slot.replace('T', ' · ')} IST · {t.seats} guests
+            Booking · {t.slot.replace('T', ' · ')} IST · {t.seats} {t.seats === 1 ? 'guest' : 'guests'}
           </p>
         ) : (
           <p>
@@ -607,7 +615,16 @@ export default function Page() {
         {admin && t.kind === 'Delivery' && t.status === 'Requested' && (
           <small>Confirm the delivery address is within 15 km before accepting.</small>
         )}
-        {admin && t.tableSize && <small>{t.tableSize} seats allocated</small>}
+        {admin && t.tableSize && (
+          <div>
+            <small>{t.tableSize} seats allocated</small>
+          </div>
+        )}
+        {admin && t.status === 'Accepted' && t.slot && Date.parse(t.slot + '+05:30') > clock && (
+          <div>
+            <small>Complete becomes available at the booked time.</small>
+          </div>
+        )}
         {!admin && connected && t.status === 'Requested' && (
           <button
             className="outline"
@@ -642,6 +659,7 @@ export default function Page() {
                 key={status}
                 disabled={
                   busy ||
+                  (status === 'Completed' && !!t.slot && Date.parse(t.slot + '+05:30') > clock) ||
                   !!t.duplicate ||
                   (status === 'Completed' &&
                     !!t.payment &&
@@ -658,7 +676,11 @@ export default function Page() {
                 onClick={() => {
                   if (
                     i
-                      ? confirm('Cancel this request? Any reserved items will return to stock.')
+                      ? confirm(
+                          t.slot
+                            ? 'Cancel this table booking?'
+                            : 'Cancel this request? Any reserved items will return to stock.',
+                        )
                       : !real ||
                         status !== 'Accepted' ||
                         t.kind !== 'Delivery' ||
