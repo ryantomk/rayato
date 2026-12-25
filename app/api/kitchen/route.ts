@@ -9,16 +9,23 @@ async function handle(req: Request) {
   const config = env as unknown as Parameters<typeof settings>[0]
   const real = (config as { RAYATO_MODE?: string }).RAYATO_MODE === 'orders'
   const hook = req.method === 'POST' && new URL(req.url).searchParams.has('webhook')
-  const user = hook ? null : await currentUser()
+  const user = hook ? null : await currentUser(true)
+  const visitor = !!user?.guest
   const actor = hook ? config.RAYATO_TEST_OWNER : user?.userId || null
   const publicRead = req.method === 'GET' && new URL(req.url).searchParams.has('menu')
   if (!actor && !publicRead) return reply({ error: 'Sign in to continue.' }, 401)
   const owner = config.RAYATO_TEST_OWNER
-  const invited = !!actor && !!kitchenOwner(config, actor)
-  const manager = !!owner && owner === actor
+  const invited = !visitor && !!actor && !!kitchenOwner(config, actor)
+  const manager = !visitor && !!owner && owner === actor
   if (!owner)
     return req.method === 'GET'
-      ? reply({ ...initial(), real, guest: !actor, tester: actor, manager: false })
+      ? reply({
+          ...initial(),
+          real,
+          guest: visitor || !actor,
+          tester: visitor ? undefined : actor,
+          manager: false,
+        })
       : reply({ error: 'Kitchen not configured.' }, 403)
   const cfg = settings(config, owner)
   let eventType = '',
@@ -123,8 +130,14 @@ async function handle(req: Request) {
     if (req.method !== 'GET') return reply({ error: 'Owner access required.' }, 403)
     return reply(
       publicRead
-        ? { ...initial(), ...menuData, guest: !actor, manager: false, tester: actor || undefined }
-        : { tester: actor, manager: false },
+        ? {
+            ...initial(),
+            ...menuData,
+            guest: visitor || !actor,
+            manager: false,
+            tester: visitor ? undefined : actor || undefined,
+          }
+        : { tester: visitor ? undefined : actor, manager: false },
     )
   }
   if (req.method === 'POST') {
@@ -144,6 +157,21 @@ async function handle(req: Request) {
     if (!input.success) return reply({ error: 'Check the fields and try again.' }, 400)
     let changed
     const a = input.data.change
+    if (visitor) {
+      if (a.action === 'review') return reply({ error: 'Sign in to review.' }, 403)
+      if (a.action === 'order' || a.action === 'book') {
+        if (!a.phone || (a.action === 'order' && !a.name))
+          return reply({ error: 'Enter your name and mobile number.' }, 400)
+        const recent = k.tickets.filter(
+          (t) => t.buyer?.startsWith('guest:') && Date.parse(t.created) > Date.now() - 600000,
+        )
+        if (
+          !k.keys.includes(input.data.key) &&
+          (recent.length >= 30 || recent.filter((t) => t.buyer === actor).length >= 5)
+        )
+          return reply({ error: 'Too many guest requests. Please wait or call the kitchen.' }, 429)
+      }
+    }
     // For new requests, revalidate against the latest menu. Never rebase staff edits.
     if (['order', 'book', 'review'].includes(a.action)) input.data.revision = k.revision
     if (!manager) {
@@ -238,6 +266,7 @@ async function handle(req: Request) {
       tickets,
       testKey: cfg?.key,
       customer: true,
+      guest: visitor,
       canOrder: invited || k.profile.open,
       manager: false,
     })

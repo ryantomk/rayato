@@ -2233,3 +2233,10 @@ dialog .receipt .row {
   .kControls .outline { font-size: 13px; padding-inline: 9px; gap: 5px; }
   .kAlerts > div:last-child:not(:empty), .kAlerts .solid { width: 100%; }
 }
+.guestChoice {
+  display: grid;
+  gap: 12px;
+  padding-block: 10px;
+}
+.guestChoice h3, .guestChoice p { margin: 0; }
+.guestChoice p { color: #705749; }

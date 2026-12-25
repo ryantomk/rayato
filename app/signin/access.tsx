@@ -41,9 +41,11 @@ export default function Access({
       location.replace(
         action === 'owner' || (action !== 'buyer' && location.hash === '#manage')
           ? '/dashboard'
-          : location.hash === '#bag'
-            ? '/#bag'
-            : '/#menu',
+          : location.hash === '#book'
+            ? '/#book'
+            : location.hash === '#bag'
+              ? '/#bag'
+              : '/#menu',
       )
     } catch {
       show('Could not connect. Please try again.')

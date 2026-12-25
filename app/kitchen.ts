@@ -178,6 +178,7 @@ export function tableFor(k: Kitchen, slot: string, seats: number, skip = '') {
   return 0
 }
 export type Ticket = {
+  name?: string
   phone?: string
   tableSize?: number
   reserved?: boolean
@@ -219,6 +220,7 @@ export function paymentGroup(t: Ticket) {
 export function initial() {
   return {
     profile: { ...defaults },
+    requestsConfigured: false,
     revision: 0,
     prices: dishes.map((d) => Number(d[3])),
     stock: dishes.map(() => 20),
@@ -240,6 +242,7 @@ const actions = z.discriminatedUnion('action', [
   z.object({ action: z.literal('closeRefund'), id }),
   z.object({
     action: z.literal('order'),
+    name: z.string().trim().min(1).max(60).optional(),
     phone,
     kind: z.enum(['Delivery', 'Pickup', 'Dine-in']),
     details: line,
@@ -416,6 +419,7 @@ export function update(k: Kitchen, input: z.infer<typeof requestSchema>) {
     }
     case 'settings':
       k.profile = a.profile
+      k.requestsConfigured = true
       break
     case 'edit':
       k.prices[a.index] = a.price

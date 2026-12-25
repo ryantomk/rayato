@@ -121,11 +121,11 @@ export function Settings({
       <h3>Restaurant settings</h3>
       <label className="switch">
         <input type="checkbox" name="open" defaultChecked={p.open} />
-        {real ? 'Accept customer requests' : 'Allow signed-in guests to place test requests'}
+        {real ? 'Accept customer requests' : 'Allow guest and signed-in test requests'}
       </label>
       <small>
-        Existing requests remain available when new requests are paused. Check addresses before accepting
-        delivery.
+        Anyone with the menu link can request orders and bookings while enabled. Pausing keeps existing
+        requests available. Check addresses before accepting delivery.
       </small>
       <label>
         Location label

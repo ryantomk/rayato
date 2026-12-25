@@ -409,3 +409,51 @@ assert.equal((await change({ action: 'moderate', id: all.reviews[0].id }, all.re
 globalThis.currentUser = null
 assert.equal((await menu()).reviews[0].body, 'Sample review')
 console.log('Cash launch guard, owner-only settings, public privacy and review moderation passed')
+
+fixture.RAYATO_MODE = 'test'
+state = JSON.stringify({ ...initial(), profile })
+const firstGuest = { userId: 'guest:one', guest: true }
+const secondGuest = { userId: 'guest:two', guest: true }
+const guestOrder = { ...order, name: 'Sample', phone: '9000000000' }
+globalThis.currentUser = firstGuest
+assert.equal((await change(order)).status, 400)
+const placed = await (await change(guestOrder)).json()
+assert(placed.guest && placed.customer && !placed.manager)
+assert(!JSON.stringify(placed).includes(firstGuest.userId))
+const guestId = placed.tickets[0].id
+const guestStatus = (status) => ({ action: 'status', status, id: guestId })
+assert.equal((await change(guestStatus('Accepted'), 1)).status, 403)
+assert.equal((await change({ action: 'settings', profile }, 1)).status, 403)
+assert.equal((await change({ action: 'review', rating: 5, body: 'Test' }, 1)).status, 403)
+globalThis.currentUser = secondGuest
+assert.deepEqual((await menu()).tickets, [])
+assert.equal((await change(guestStatus('Cancelled'), 1)).status, 403)
+globalThis.currentUser = { userId: 'tester' }
+assert.equal((await change(guestStatus('Accepted'), 1)).status, 200)
+globalThis.currentUser = secondGuest
+assert.equal((await call(create, { ticket: guestId })).status, 400)
+assert.equal((await call(verify, { ...callback, ticket: guestId })).status, 400)
+globalThis.currentUser = firstGuest
+global.fetch = async (_, init) =>
+  Response.json(
+    init.body
+      ? { ...JSON.parse(init.body), id: 'order_one' }
+      : { items: [{ ...payment, amount_refunded: 0 }] },
+  )
+assert.equal((await call(create, { ticket: guestId })).status, 200)
+assert.equal((await call(verify, { ...callback, ticket: guestId })).status, 200)
+assert.equal((await menu()).tickets[0].payment, 'Paid')
+globalThis.currentUser = { userId: 'tester' }
+assert.equal(
+  (
+    await change(
+      { action: 'settings', profile: { ...profile, open: false } },
+      JSON.parse(state).revision,
+    )
+  ).status,
+  200,
+)
+globalThis.currentUser = firstGuest
+assert.equal((await menu()).tickets.length, 1)
+assert.equal((await change(guestOrder)).status, 403)
+console.log('Guest order isolation, owner restrictions, checkout verification and pause passed')

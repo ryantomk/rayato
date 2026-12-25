@@ -20,11 +20,11 @@ export async function checkout(req: Request, mode: 'create' | 'verify') {
         (!data.razorpay_order_id || !data.razorpay_payment_id || !data.razorpay_signature))
     )
       return reply({ error: 'Missing checkout details.' }, 400)
-    const user = (await currentUser())?.userId || ''
+    const user = (await currentUser(true))?.userId || ''
     const config = env as unknown as Parameters<typeof settings>[0]
     const owner = config.RAYATO_TEST_OWNER || ''
     const cfg = settings(config, owner)
-    if (!owner || !user) return reply({ error: 'Sign in to pay for your order.' }, 401)
+    if (!owner || !user) return reply({ error: 'Open the original browser or sign in to pay.' }, 401)
     if (!cfg) return reply({ error: 'Online payments are paused.' }, 503)
     const k = await readKitchen()
     const t = k?.tickets.find((x) => x.id === data.ticket)

@@ -19,7 +19,7 @@ export async function GET(request: Request) {
   const flowId = params.get('sb_flow_id')
   const jar = await cookies()
   const intent = jar.get('rayato-return')?.value
-  const destination = intent === 'manage' || intent === 'bag' ? intent : 'menu'
+  const destination = intent === 'manage' || intent === 'book' || intent === 'bag' ? intent : 'menu'
   const retry = '/signin?link=expired#' + destination
   if (
     localDemo ||

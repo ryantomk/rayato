@@ -36,3 +36,11 @@ Sign out on shared devices. The browser retains favourites and bag quantities lo
 ## Request alerts
 
 Open /dashboard and tap Turn on sound. Listen for the sample and keep this tab open. Repeat after reloading. New orders and bookings trigger a banner and one chime per batch on the next 12-second refresh. Browsers may pause checks or sound on a locked device or background tab. Use one active dashboard tab per device to avoid duplicate sounds.
+
+## Guest checkout
+
+In Settings, enable customer requests to offer guest checkout and email sign-in. In test mode the public test switch lets anyone send sample requests. Keep test mode for samples only. Pause the switch to stop new public requests while existing guests can follow their tickets.
+
+Guests use My account in the original browser for up to seven days from starting a guest session. Clearing cookies or guest access removes tracking, not kitchen records. Signing in shows separate account history. A guest phone number is self-reported. Confirm delivery details and phone numbers before preparing large orders. Never disclose order details based on a reference alone.
+
+Guests can have three pending requests per session. The service limits new guest requests to five per session and thirty across the restaurant per ten minutes. These limits do not replace abuse monitoring.

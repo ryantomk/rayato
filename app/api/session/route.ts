@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { authClient, localDemo } from '../../runtime'
+import { authClient, localDemo, guestSession, currentUser, readKitchen, env } from '../../runtime'
 const respond = (msg: string, status = 200) =>
   NextResponse.json({ message: msg }, { status, headers: { 'cache-control': 'no-store' } })
 export async function POST(req: Request) {
@@ -9,6 +9,23 @@ export async function POST(req: Request) {
     const input = await req.text()
     if (input.length > 650) return respond('Check the fields.', 400)
     const { action, email, code, destination } = JSON.parse(input)
+    if (action === 'guest' || action === 'endGuest') {
+      const origin = localDemo
+        ? 'http://127.0.0.1:' + new URL(req.url).port
+        : new URL(process.env.SITE_URL || '').origin
+      if (
+        req.headers.get('origin') !== origin &&
+        !(localDemo && req.headers.get('origin') === new URL(req.url).origin)
+      )
+        return respond('Invalid origin.', 403)
+      if (action === 'guest') {
+        if (await currentUser()) return respond('Already signed in. Refresh this page.', 409)
+        if (!env.RAYATO_TEST_OWNER || !(await readKitchen())?.profile.open)
+          return respond('New requests are paused.', 409)
+      }
+      await guestSession(action === 'endGuest')
+      return respond('OK')
+    }
     if (localDemo) {
       if (!['buyer', 'owner', 'logout'].includes(action)) return respond('Choose a demo account.', 400)
       const r = respond('OK')
@@ -50,7 +67,9 @@ export async function POST(req: Request) {
       const result = respond('Check your inbox for a sign-in link.')
       result.cookies.set(
         'rayato-return',
-        destination === 'manage' || destination === 'bag' ? destination : 'menu',
+        destination === 'manage' || destination === 'book' || destination === 'bag'
+          ? destination
+          : 'menu',
         {
           httpOnly: true,
           sameSite: 'lax',

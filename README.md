@@ -63,7 +63,7 @@ After Git integration, merging into the Vercel production branch may publish aut
 | [app/payments.tsx](app/payments.tsx) | Payment selection, Razorpay modal and payment summaries |
 | [app/runtime.ts](app/runtime.ts) | Verified identity, storage selection and conditional writes |
 | [app/api/kitchen](app/api/kitchen) | Order authorization, inventory, payment validation and signed webhook handler |
-| [app/api/session](app/api/session) | Email sign-in requests, optional codes and logout |
+| [app/api/session](app/api/session) | Guest sessions, email sign-in, optional codes and logout |
 | [app/auth/callback](app/auth/callback) | Finish a sign-in link in the original browser |
 | [app/api/assistant](app/api/assistant) | Optional, rate-limited catalogue suggestions through AI Gateway |
 | [app/layout.tsx](app/layout.tsx) | Search metadata, sharing and restaurant structured data |

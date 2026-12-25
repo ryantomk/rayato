@@ -140,21 +140,75 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
   const real = !!(k as Kitchen & { real?: boolean }).real
   const closed = real ? !k.profile.open : (k as Kitchen & { canOrder?: boolean }).canOrder === false
   const paused = (connected || real) && !testKey
-  const customerInfo = real ? (
-    <label>
-      Indian mobile number
-      <input
-        required
-        name="phone"
-        type="tel"
-        autoComplete="tel-national"
-        inputMode="numeric"
-        pattern="[6-9][0-9]{9}"
-        maxLength={10}
-        placeholder="10 digits"
-      />
-    </label>
-  ) : null
+  const guestActive = guest && connected
+  const chooseAccess = guest && !connected && k.profile.open
+  async function guestAccess(end = false) {
+    if (lock.current) return
+    if (
+      end &&
+      !confirm(
+        'Remove guest access on this browser? Your requests will stay with the kitchen, but you will lose access to them.',
+      )
+    )
+      return
+    lock.current = true
+    B(true)
+    E('')
+    try {
+      const response = await fetch('/api/session', {
+        method: 'POST',
+        headers: { 'X-Rayato': 'session', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: end ? 'endGuest' : 'guest' }),
+      })
+      if (!response.ok) throw Error((await response.json()).message)
+      if (end) {
+        location.replace('/')
+        return
+      }
+      const menu = await fetch('/api/kitchen?menu=1', { cache: 'no-store' })
+      const data = await menu.json()
+      if (!menu.ok || !data.customer || !data.guest)
+        throw Error('Enable cookies or sign in to continue.')
+      setK(data)
+      dialog.current?.scrollTo(0, 0)
+    } catch (err) {
+      E(err instanceof Error ? err.message : 'Could not start guest checkout. Try again.')
+    } finally {
+      B(false)
+      lock.current = false
+    }
+  }
+  const accessChoices = (
+    <section className="guestChoice">
+      <h3>{panel === 'Checkout' ? 'Order without an account' : 'Book without an account'}</h3>
+      <p>
+        {real ? '' : 'Test only. Use sample details. '}Track requests in this browser for up to 7 days.
+        Use a private device.
+      </p>
+      <button className="solid" disabled={busy} onClick={() => guestAccess()}>
+        {busy ? 'Getting ready…' : 'Continue as guest'}
+      </button>
+      <a className="outline" href={panel === 'Checkout' ? '/signin#bag' : '/signin#book'}>
+        Sign in instead
+      </a>
+    </section>
+  )
+  const customerInfo =
+    real || guestActive ? (
+      <label>
+        {real ? 'Indian mobile number' : 'Sample mobile number'}
+        <input
+          required
+          name="phone"
+          type="tel"
+          autoComplete="tel-national"
+          inputMode="numeric"
+          pattern="[6-9][0-9]{9}"
+          maxLength={10}
+          placeholder="10 digits"
+        />
+      </label>
+    ) : null
   const signIn = (
     <a className="solid" target="_top" href={panel === 'Checkout' ? '/signin#bag' : '/signin'}>
       Sign in to continue
@@ -203,7 +257,16 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
           No money will be taken.
         </p>
       )}
-      {guest && k.profile.open && signIn}
+      {guestActive && (
+        <small>
+          Guest access · Track requests here for up to 7 days. Signing in shows separate account orders.
+        </small>
+      )}
+      {guest && !connected && panel === 'My account' && (
+        <a className="outline" href="/signin">
+          Sign in
+        </a>
+      )}
     </>
   )
   useEffect(() => {
@@ -332,7 +395,8 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
           setAccess(data.tester || '')
         }
         R(true)
-        if (location.hash === '#account') open('My account')
+        if (location.hash === '#book') open('Book a table')
+        else if (location.hash === '#account') open('My account')
         else if (location.hash === '#bag') open('Your bag')
       })
       .catch(() => {
@@ -617,6 +681,11 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
             · ₹{money(t.total)}
             {!t.payment && ' · ' + t.pay}
           </p>
+        )}
+        {t.name && (
+          <div>
+            <b>{t.name}</b>
+          </div>
         )}
         <small>{t.details}</small>
         {t.phone && (
@@ -1461,9 +1530,11 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
             <h3>Your information</h3>
             <p>
               We use your account, contact details, address and order history to manage your requests.
-              Your bag and favourites stay on this device. Approved review text is public. Leave personal
-              details out of reviews. WhatsApp and Maps open external services. Contact the kitchen about
-              access or deletion.
+              Guest tracking uses a private browser cookie for up to seven days. Clearing it removes
+              tracking access. Guest requests stay separate from signed-in accounts. Your bag and
+              favourites stay on this device. Approved review text is public. Leave personal details out
+              of reviews. WhatsApp and Maps open external services. Contact the kitchen about access or
+              deletion.
             </p>
             <button className="solid" onClick={() => open('Visit us')}>
               Contact the kitchen
@@ -1569,17 +1640,19 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
             <p>Your bag is empty. Add a dish from the menu.</p>
           ))}
         {panel === 'WhatsApp' && <Enquiry number={k.profile.whatsapp} message={enquiry} />}
-        {panel === 'Checkout' && (
+        {chooseAccess && (panel === 'Checkout' || panel === 'Book a table') && accessChoices}
+        {panel === 'Checkout' && !chooseAccess && (
           <form
             onSubmit={(e) => {
               const f = form(e)
               send(
                 {
                   action: 'order',
+                  name: f.name,
                   phone: f.phone,
                   kind: mode,
                   lines: cart,
-                  details: f.details,
+                  details: f.details || f.name,
                   pay: pay === 'Pay at restaurant' ? 'Cash at restaurant' : pay,
                   total,
                 },
@@ -1589,6 +1662,18 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
           >
             {notice}
             {summary}
+            {guestActive && (
+              <label>
+                {real ? 'Your name' : 'Sample name'}
+                <input
+                  required
+                  name="name"
+                  maxLength={60}
+                  autoComplete={real ? 'name' : 'off'}
+                  pattern=".*\S.*"
+                />
+              </label>
+            )}
             {customerInfo}
             <div className="row">
               <b>
@@ -1604,12 +1689,14 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
                   ? 'Delivery address and landmark'
                   : 'Sample delivery address'
                 : mode === 'Pickup'
-                  ? 'Pickup alias'
+                  ? guestActive
+                    ? 'Pickup instructions (optional)'
+                    : 'Pickup alias'
                   : 'Table number'}
               <input
                 key={String(connected)}
                 defaultValue={connected ? '' : 'Sample'}
-                required
+                required={!guestActive || mode !== 'Pickup'}
                 name="details"
                 maxLength={160}
                 pattern=".*\S.*"
@@ -1647,7 +1734,7 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
             </button>
           </form>
         )}
-        {panel === 'Book a table' && (
+        {panel === 'Book a table' && !chooseAccess && (
           <form
             onSubmit={(e) => {
               const f = form(e)
@@ -1761,10 +1848,15 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
         {panel === 'My account' && (
           <>
             {notice}
-            {guest && !k.profile.open && (
+            {guestActive && (
               <a className="outline" target="_top" href="/signin">
-                Sign in
+                Sign in to your account
               </a>
+            )}
+            {guestActive && (
+              <button className="outline" disabled={busy} onClick={() => guestAccess(true)}>
+                Clear guest access
+              </button>
             )}
             {connected && (
               <button className="outline" disabled={busy} onClick={() => refresh('', true)}>
@@ -1853,8 +1945,8 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
                 Your review
                 <textarea required name="body" minLength={2} maxLength={400} />
               </label>
-              {real && !connected && signIn}
-              <button className="solid" disabled={busy || (real && !connected)}>
+              {(guestActive || (real && !connected)) && signIn}
+              <button className="solid" disabled={busy || guestActive || (real && !connected)}>
                 {connected ? 'Submit for approval' : 'Preview review'}
               </button>
             </form>
@@ -1892,7 +1984,7 @@ export default function Rayato({ dashboard = false }: { dashboard?: boolean }) {
             </div>
             <p aria-live="polite">{answer}</p>
             <form onSubmit={(e) => assist(String(form(e).q))}>
-              {connected && (k as Kitchen & { ai?: boolean }).ai && (
+              {connected && !guest && (k as Kitchen & { ai?: boolean }).ai && (
                 <label className="switch">
                   <input type="checkbox" checked={useAI} onChange={(e) => optIn(e.target.checked)} />
                   AI suggestions · send my food question to the model provider. Leave out personal

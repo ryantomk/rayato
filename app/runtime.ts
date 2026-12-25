@@ -1,4 +1,5 @@
 // This file is imported only by server routes. Never import it in a browser component.
+import { createHash, randomBytes } from 'node:crypto'
 import { cookies } from 'next/headers'
 import { createServerClient } from '@supabase/ssr'
 import { createClient } from '@supabase/supabase-js'
@@ -45,10 +46,43 @@ export async function authClient() {
     },
   })
 }
-export async function currentUser() {
+// A browser holds the capability. Persist only its digest in the existing buyer field.
+// The deadline is part of the digest, so modifying it cannot extend access to old tickets.
+const lifetime = 7 * 86400
+const production = vars.NODE_ENV === 'production'
+const guestCookie = production ? '__Host-rayato-guest' : 'rayato-guest'
+export async function guestIdentity() {
+  const token = (await cookies()).get(guestCookie)?.value
+  if (!token || !/^[0-9]{13}\.[a-f0-9]{64}$/.test(token)) return null
+  const expires = Number(token.slice(0, 13))
+  if (expires <= Date.now() || expires > Date.now() + lifetime * 1000) return null
+  const digest = createHash('sha256')
+    .update(mode + ':' + token)
+    .digest('hex')
+  return { userId: 'guest:' + digest, guest: true }
+}
+export async function guestSession(end = false) {
+  if (!end && (await guestIdentity())) return
+  const token = end ? '' : Date.now() + lifetime * 1000 + '.' + randomBytes(32).toString('hex')
+  const jar = await cookies()
+  jar.set(guestCookie, token, {
+    httpOnly: true,
+    secure: production,
+    sameSite: 'lax',
+    path: '/',
+    maxAge: end ? 0 : lifetime,
+  })
+}
+export async function currentUser(
+  allowGuest = false,
+): Promise<{ userId: string; guest?: boolean } | null> {
   if (localDemo) {
     const role = (await cookies()).get('demo')?.value
-    return role === 'owner' || role === 'buyer' ? { userId: 'local-' + role } : null
+    return role === 'owner' || role === 'buyer'
+      ? { userId: 'local-' + role }
+      : allowGuest
+        ? guestIdentity()
+        : null
   }
   if (!configured) return null
   const supabase = await authClient()
@@ -56,7 +90,9 @@ export async function currentUser() {
     data: { user },
     error,
   } = await supabase.auth.getUser()
-  return error || !user?.email_confirmed_at ? null : { userId: user.id }
+  if (!error && user?.email_confirmed_at) return { userId: user.id }
+  if (allowGuest && !user && (!error || error.name === 'AuthSessionMissingError')) return guestIdentity()
+  return null
 }
 export function database() {
   if (!configured || localDemo) throw Error('Database is not connected.')
@@ -89,7 +125,16 @@ export async function readKitchen(): Promise<Kitchen | null> {
     .eq('id', mode)
     .maybeSingle()
   if (error) throw Error('Kitchen read failed')
-  return data?.state ?? null
+  const state = data?.state as Kitchen | undefined
+  // Only apply the deployment's test default until the owner saves a decision.
+  if (
+    state?.profile &&
+    mode === 'test' &&
+    vars.RAYATO_PUBLIC_TEST === 'yes' &&
+    !state.requestsConfigured
+  )
+    state.profile.open = true
+  return state ?? null
 }
 export async function writeKitchen(k: Kitchen, previous: number, insert = false) {
   if (localDemo) {
