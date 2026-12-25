@@ -136,11 +136,36 @@ import { settings, signed, start, check } from './app/api/kitchen/razor.ts'
 import { createHmac } from 'node:crypto'
 assert.deepEqual(
   [799.99, 800, 1500, 1500.01].map((n) => cashRule('Delivery', n)),
-  ['COD', 'Call', 'Call', 'Prepay'],
+  ['COD', 'Call', 'Call', 'Call'],
 )
 const multi = (n) => ({ ...order, lines: order.lines.map((x) => x * n), total: (n * 263 * 105) / 100 })
 send({ action: 'edit', index: 0, stock: 20, price: 263 })
-assert.throws(() => send(multi(6)))
+{
+  const bulkKitchen = initial()
+  const apply = (change) =>
+    update(
+      bulkKitchen,
+      requestSchema.parse({ change, revision: bulkKitchen.revision, key: crypto.randomUUID() }),
+    )
+  apply(multi(6))
+  apply({ action: 'edit', index: 0, stock: 101, price: 263 })
+  assert.throws(() => apply(multi(102)))
+  assert.throws(() => apply({ ...multi(101), pay: 'Card' }))
+  assert.throws(() => apply({ ...multi(101), kind: 'Pickup' }))
+  apply(multi(101))
+  const ticket = bulkKitchen.tickets[0]
+  const confirm = { action: 'status', status: 'Accepted', id: ticket.id }
+  assert.throws(() => apply(confirm))
+  apply({ action: 'payment', event: 'call', id: ticket.id })
+  apply(confirm)
+  assert.equal(ticket.payment, 'Due')
+  assert.equal(bulkKitchen.stock[0], 0)
+  assert.throws(() => apply({ ...confirm, status: 'Completed' }))
+  apply({ action: 'payment', event: 'collect', id: ticket.id })
+  apply({ ...confirm, status: 'Completed' })
+  assert.equal(ticket.payment, 'Collected')
+  console.log('Bulk COD, stock, phone confirmation and collection checks passed')
+}
 send(multi(3))
 let id = k.tickets[0].id
 const status = (status) => send({ action: 'status', status, id })

@@ -4,6 +4,7 @@ import { Ticket, online, cashRule, money } from './kitchen'
 export function Methods({
   real,
   paused,
+  bulk,
   mode,
   total,
   value,
@@ -11,6 +12,7 @@ export function Methods({
 }: {
   real: boolean
   paused: boolean
+  bulk: boolean
   mode: string
   total: number
   value: string
@@ -44,18 +46,16 @@ export function Methods({
           hint:
             rule === 'Call'
               ? 'Phone confirmation required before acceptance'
-              : rule === 'Prepay'
-                ? 'Online only for delivery above ₹1,500'
-                : rule === 'Counter'
-                  ? 'Cash, merchant QR or card at the counter'
-                  : 'Pay when your food arrives',
+              : rule === 'Counter'
+                ? 'Cash, merchant QR or card at the counter'
+                : 'Pay when your food arrives',
         },
       ].map(({ name, icon, hint }, i) => (
         <button
           key={name}
           type="button"
-          hidden={real && paused && i !== 2}
-          disabled={(paused && i !== 2) || (i === 2 && rule === 'Prepay')}
+          hidden={(bulk || (real && paused)) && i !== 2}
+          disabled={(bulk || paused) && i !== 2}
           aria-pressed={value === name}
           onClick={() => select(name)}
         >
@@ -69,11 +69,9 @@ export function Methods({
       ))}
       <small>
         {paused
-          ? rule === 'Prepay'
-            ? 'Online payments are paused. Reduce delivery to ₹1,500 or less, or choose pickup.'
-            : real
-              ? 'Pay when your order arrives or at the counter.'
-              : 'Online payments are paused. Cash tests are available.'
+          ? real
+            ? 'Pay when your order arrives or at the counter.'
+            : 'Online payments are paused. Cash tests are available.'
           : online(value)
             ? real
               ? 'Pay securely after kitchen acceptance.'

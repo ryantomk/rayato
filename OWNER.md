@@ -13,7 +13,7 @@ Bookmark the restaurant website with `/#manage` at the end. Sign in with your ve
 
 - Check the items, amount and customer details. Verify the delivery address is within 15 km before accepting. Delivery is free inside the service area. Decline an address outside it or ask the customer to submit a new pickup request.
 - Accept to reserve stock and unlock online checkout. Declining a pending request consumes no stock. Customers can cancel pending requests in My account.
-- For delivery, cash is available up to ₹1,500. From ₹800 through ₹1,500 call the customer first and record the confirmation. Higher delivery totals require online payment. Pickup and dine-in can pay at the restaurant.
+- Cash on delivery has no order value or quantity cap beyond available stock. For ₹800 or more, call the customer and record confirmation before acceptance. Pickup and dine-in can pay at the restaurant.
 - Only record collection once the full amount has been received. Complete after fulfilment. Do not use the cash controls to resolve an online payment.
 - If stock or requests change on another screen, refresh and check the current ticket before retrying. Avoid editing inventory from two devices at once.
 

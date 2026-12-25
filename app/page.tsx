@@ -36,6 +36,7 @@ import {
   slots,
   mapUrl,
   cashRule,
+  bulkQuantity,
   online,
   dishes,
   menu,
@@ -156,13 +157,12 @@ export default function Page() {
       Sign in to continue
     </a>
   )
+  const bulk = bulkQuantity(cart)
   const pay =
-    !paused && online(method)
+    !(bulk && mode === 'Delivery') && !paused && online(method)
       ? method
       : mode === 'Delivery'
-        ? cashRule(mode, bill(cart, k.prices).total) === 'Prepay'
-          ? 'UPI / QR'
-          : 'Cash on delivery'
+        ? 'Cash on delivery'
         : 'Pay at restaurant'
   async function refresh(message: string, stay = false) {
     if (!stay) open('My account')
@@ -332,7 +332,7 @@ export default function Page() {
       if (
         Array.isArray(saved.cart) &&
         saved.cart.length === dishes.length &&
-        saved.cart.every((n: number) => Number.isInteger(n) && n >= 0 && n <= 20)
+        saved.cart.every((n: number) => Number.isSafeInteger(n) && n >= 0)
       )
         Cart(saved.cart)
       if (modes.includes(saved.mode)) Mode(saved.mode)
@@ -514,7 +514,7 @@ export default function Page() {
   )
   function adjust(i: number, n: number) {
     Cart((old) => {
-      const next = old.map((v, j) => (i === j ? Math.max(0, Math.min(v + n, k.stock[i], 20)) : v))
+      const next = old.map((v, j) => (i === j ? Math.max(0, Math.min(v + n, k.stock[i])) : v))
       next[chest] = Math.min(next[chest], limit(next))
       return next
     })
@@ -529,7 +529,7 @@ export default function Page() {
         <span key={cart[i]}>{cart[i]}</span>
         <button
           aria-label={'More ' + dishes[i][0]}
-          disabled={(i === chest && cart[i] >= limit(cart)) || cart[i] >= Math.min(20, k.stock[i])}
+          disabled={(i === chest && cart[i] >= limit(cart)) || cart[i] >= k.stock[i]}
           onClick={() => set(1)}
         >
           <Plus />
@@ -691,8 +691,8 @@ export default function Page() {
     if (/pay|upi|cash/.test(s))
       return A(
         real
-          ? 'Pay at pickup or at the restaurant. Check checkout for online availability. Cash on delivery is available up to ₹1,500.'
-          : 'Online payment is in test mode only. Cash on delivery is available up to ₹1,500 with phone confirmation from ₹800. You can also pay at the restaurant.',
+          ? 'Pay at pickup or at the restaurant. Check checkout for online availability. Cash on delivery is available for any total. We call to confirm orders of ₹800 or more.'
+          : 'Online payment is in test mode only. Cash on delivery is available for any total. We call to confirm orders of ₹800 or more. You can also pay at the restaurant.',
       )
     if (/veg/.test(s))
       return A('Vegetarian labels are unconfirmed. Please check with the kitchen before ordering.')
@@ -1109,12 +1109,23 @@ export default function Page() {
                 </article>
               )}
               {summary}
+              {bulk && (
+                <p>
+                  {mode === 'Delivery'
+                    ? 'This quantity is available with cash on delivery.'
+                    : 'For more than 20 of one item or 100 items total, select delivery and pay cash or reduce the quantity.'}
+                </p>
+              )}
               {stockError && (
                 <p role="status">
                   Some items are no longer available in this quantity. Update your bag.
                 </p>
               )}
-              <button className="solid" disabled={stockError} onClick={() => open('Checkout')}>
+              <button
+                className="solid"
+                disabled={stockError || (bulk && mode !== 'Delivery')}
+                onClick={() => open('Checkout')}
+              >
                 Checkout
               </button>
               <button className="outline" onClick={() => open('WhatsApp')}>
@@ -1181,6 +1192,7 @@ export default function Page() {
             <Methods
               real={real}
               paused={paused}
+              bulk={bulk}
               mode={mode}
               total={total}
               value={pay}

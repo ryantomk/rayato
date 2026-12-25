@@ -125,8 +125,10 @@ export function bill(lines: number[], prices: number[]) {
 }
 export const money = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(2))
 export const online = (pay: string) => pay === 'UPI / QR' || pay === 'Card'
+export const bulkQuantity = (lines: number[]) =>
+  lines.some((n) => n > 20) || lines.reduce((sum, n) => sum + n, 0) > 100
 export function cashRule(kind: string, total: number) {
-  return kind !== 'Delivery' ? 'Counter' : total > 1500 ? 'Prepay' : total >= 800 ? 'Call' : 'COD'
+  return kind !== 'Delivery' ? 'Counter' : total >= 800 ? 'Call' : 'COD'
 }
 export const profileSchema = z.object({
   address: z.string().trim().max(200),
@@ -228,7 +230,7 @@ const actions = z.discriminatedUnion('action', [
     phone,
     kind: z.enum(['Delivery', 'Pickup', 'Dine-in']),
     details: line,
-    lines: z.array(int.min(0).max(20)).length(dishes.length),
+    lines: z.array(int.min(0)).length(dishes.length),
     total: z.number(),
     pay: z.enum(['Cash on delivery', 'Cash at restaurant', 'UPI / QR', 'Card']),
   }),
@@ -279,12 +281,10 @@ export function update(k: Kitchen, input: z.infer<typeof requestSchema>) {
       if (a.lines[chest] > limit(a.lines)) throw Error('Check chest piece quantity.')
       if (
         !total ||
-        a.lines.reduce((n, v) => n + v, 0) > 100 ||
+        (a.pay !== 'Cash on delivery' && bulkQuantity(a.lines)) ||
         total !== a.total ||
         a.lines.some((n, i) => n > k.stock[i]) ||
-        (!online(a.pay) &&
-          ((a.kind === 'Delivery') !== (a.pay === 'Cash on delivery') ||
-            cashRule(a.kind, total) === 'Prepay'))
+        (!online(a.pay) && (a.kind === 'Delivery') !== (a.pay === 'Cash on delivery'))
       )
         throw Error('Check quantities, prices and payment method.')
 
